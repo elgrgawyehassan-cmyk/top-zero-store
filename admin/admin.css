@@ -63,3 +63,11 @@ body.adm::before{content:"";position:fixed;inset:0;background:url(../assets/logo
 .cim{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px;align-items:center}.cim>div{position:relative}.cim img{width:64px;height:80px;object-fit:cover;border-radius:8px;border:1px solid #e4e4e4}.cim>div button{position:absolute;inset-block-start:2px;inset-inline-end:2px;min-height:24px;padding:0 6px;font-size:12px}.cim .upl{cursor:pointer}
 .pk{display:block}.pk .pks{width:100%;margin:6px 0}.pkr{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.pkc{display:flex;flex-wrap:wrap;gap:6px}.chip{background:#eef9d6;border:1px solid #b8f43c;border-radius:99px;padding:4px 10px;font-size:13px}.chip b{cursor:pointer;margin-inline-start:6px}
 .cim>div button{width:26px;height:26px;min-height:0!important;min-width:0!important;padding:0!important;line-height:1;font-size:12px;border-radius:50%;background:#fff}
+/* watermark + light motion */
+body.adm::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:url(../assets/logo.svg) center/min(70vw,420px) no-repeat;opacity:.06}
+.lay{position:relative;z-index:1}
+.pnl,.tt{animation:aIn .35s ease both}@keyframes aIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.btn{transition:transform .12s,box-shadow .2s,background .2s}.btn:active{transform:scale(.96)}
+.tbl tr[data-i]{transition:background .15s}.tbl tr[data-i]:active{background:#f1f9dd}
+.sb a{transition:background .15s,color .15s}
+@media (prefers-reduced-motion:reduce){.pnl,.tt{animation:none}*{transition:none!important}}
