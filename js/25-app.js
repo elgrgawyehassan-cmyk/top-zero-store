@@ -1,0 +1,196 @@
+/* TOP ZERO storefront core: i18n, data layer, cart, layout, cookie consent, pixel, chat widget */
+(function () {
+  const C = window.TZ_CONFIG || {};
+  const TZ = (window.TZ = {});
+  const LS = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+  const SS = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  TZ.esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  TZ.qs = (k) => new URLSearchParams(location.search).get(k);
+  TZ.$ = (s, r) => (r || document).querySelector(s);
+  TZ.$$ = (s, r) => [...(r || document).querySelectorAll(s)];
+  TZ.db = window.supabase && C.SUPABASE_URL && C.SUPABASE_ANON_KEY ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY) : null;
+  TZ.demo = !TZ.db;
+
+  /* ---------- i18n ---------- */
+  const D = {
+    ar: { home: 'الرئيسية', shop: 'المتجر', about: 'من نحن', contact: 'تواصل معنا', faq: 'الأسئلة الشائعة', privacy: 'سياسة الخصوصية', terms: 'الشروط والأحكام', shipping: 'سياسة الشحن', search: 'ابحث عن منتج', account: 'حسابي', wishlist: 'المفضلة', cart: 'السلة', all: 'كل المنتجات', sort: 'ترتيب', newest: 'الأحدث', priceAsc: 'السعر: الأقل', priceDesc: 'السعر: الأعلى', best: 'الأكثر مبيعاً', cats: 'التصنيفات', latest: 'أحدث المنتجات', bestSellers: 'الأكثر مبيعاً', featured: 'منتجات مميزة', offers: 'العروض والخصومات', viewAll: 'عرض الكل', addCart: 'أضف للسلة', buyNow: 'اشتري الآن', color: 'اللون', size: 'المقاس', qty: 'الكمية', inStock: 'متوفر', outStock: 'نفد المخزون', onlyLeft: 'متبقي {n} فقط', pickOpts: 'اختار اللون والمقاس', added: 'تمت الإضافة للسلة', empty: 'السلة فاضية', subtotal: 'إجمالي المنتجات', discount: 'الخصم', shippingFee: 'الشحن', total: 'الإجمالي', coupon: 'كود الخصم', apply: 'تطبيق', checkout: 'إتمام الطلب', name: 'الاسم', phone: 'رقم الموبايل', gov: 'المحافظة', city: 'المدينة / المنطقة', address: 'العنوان بالتفصيل', notes: 'ملاحظات للتوصيل (اختياري)', payment: 'طريقة الدفع', cod: 'الدفع عند الاستلام', placeOrder: 'تأكيد الطلب', orderDone: 'تم استلام طلبك بنجاح', orderNo: 'رقم الطلب', willContact: 'هنتواصل معاك لتأكيد الطلب.', related: 'منتجات مشابهة', reviews: 'التقييمات', noReviews: 'لا توجد تقييمات بعد', writeReview: 'اكتب تقييمك', reviewNote: 'التقييم يظهر بعد موافقة الإدارة', send: 'إرسال', login: 'تسجيل الدخول', signup: 'إنشاء حساب', logout: 'خروج', email: 'البريد الإلكتروني', password: 'كلمة المرور', myOrders: 'طلباتي', addresses: 'عناويني', profile: 'بياناتي', save: 'حفظ', delete: 'حذف', status_pending: 'في انتظار التأكيد', status_confirmed: 'تم التأكيد', status_processing: 'قيد التجهيز', status_shipped: 'تم الشحن', status_delivered: 'تم التسليم', status_cancelled: 'ملغي', status_returned: 'مرتجع', track: 'تتبع طلب', trackHint: 'ادخل رقم الطلب ورقم الموبايل', notFound: 'مفيش طلب بالبيانات دي', demo: 'وضع تجريبي: المتجر مش متوصل بقاعدة البيانات لسه (راجع SETUP.md). البيانات المعروضة أمثلة فقط.', needLogin: 'سجل دخول الأول', noProducts: 'مفيش منتجات', cookieTxt: 'بنستخدم ملفات تعريف الارتباط لتحسين التجربة وقياس الإعلانات. تقدر ترفض الاختياري.', accept: 'موافق', reject: 'رفض الاختياري', followUs: 'تابعنا', chatTitle: 'مساعد TOP ZERO', chatHi: 'أهلاً! اسألني عن المنتجات أو الطلبات.', chatPh: 'اكتب رسالتك...', chatOff: 'الشات مش متاح قبل ربط المتجر بقاعدة البيانات.', rights: 'جميع الحقوق محفوظة', loading: 'جاري التحميل...', err: 'حصل خطأ، حاول تاني', soon: 'قريباً', addFav: 'أضف للمفضلة', cur: 'ج.م', pcs: 'قطعة', free: 'مجاني', shipUnavail: 'الشحن لهذه المحافظة غير متاح حالياً', fromPrice: 'يبدأ من', share: 'مشاركة', msgSent: 'تم الإرسال', ordersEmpty: 'مفيش طلبات لسه', fav_empty: 'المفضلة فاضية', features: 'المميزات', choose: 'اختار', cities: 'المدينة', tapTrack: 'تتبع' },
+    en: { home: 'Home', shop: 'Shop', about: 'About', contact: 'Contact', faq: 'FAQ', privacy: 'Privacy Policy', terms: 'Terms & Conditions', shipping: 'Shipping Policy', search: 'Search products', account: 'Account', wishlist: 'Wishlist', cart: 'Cart', all: 'All products', sort: 'Sort', newest: 'Newest', priceAsc: 'Price: low to high', priceDesc: 'Price: high to low', best: 'Best sellers', cats: 'Categories', latest: 'New arrivals', bestSellers: 'Best sellers', featured: 'Featured', offers: 'Offers & deals', viewAll: 'View all', addCart: 'Add to cart', buyNow: 'Buy now', color: 'Color', size: 'Size', qty: 'Quantity', inStock: 'In stock', outStock: 'Out of stock', onlyLeft: 'Only {n} left', pickOpts: 'Choose color and size', added: 'Added to cart', empty: 'Your cart is empty', subtotal: 'Subtotal', discount: 'Discount', shippingFee: 'Shipping', total: 'Total', coupon: 'Coupon code', apply: 'Apply', checkout: 'Checkout', name: 'Full name', phone: 'Mobile number', gov: 'Governorate', city: 'City / area', address: 'Detailed address', notes: 'Delivery notes (optional)', payment: 'Payment method', cod: 'Cash on delivery', placeOrder: 'Place order', orderDone: 'Your order was received', orderNo: 'Order number', willContact: 'We will contact you to confirm your order.', related: 'You may also like', reviews: 'Reviews', noReviews: 'No reviews yet', writeReview: 'Write a review', reviewNote: 'Reviews appear after admin approval', send: 'Send', login: 'Log in', signup: 'Sign up', logout: 'Log out', email: 'Email', password: 'Password', myOrders: 'My orders', addresses: 'My addresses', profile: 'Profile', save: 'Save', delete: 'Delete', status_pending: 'Pending', status_confirmed: 'Confirmed', status_processing: 'Processing', status_shipped: 'Shipped', status_delivered: 'Delivered', status_cancelled: 'Cancelled', status_returned: 'Returned', track: 'Track an order', trackHint: 'Enter order number and mobile', notFound: 'No order matches these details', demo: 'Demo mode: the store is not connected to a database yet (see SETUP.md). Data shown is sample only.', needLogin: 'Please log in first', noProducts: 'No products', cookieTxt: 'We use cookies to improve your experience and measure ads. You can reject the optional ones.', accept: 'Accept', reject: 'Reject optional', followUs: 'Follow us', chatTitle: 'TOP ZERO assistant', chatHi: 'Hi! Ask me about products or orders.', chatPh: 'Type your message...', chatOff: 'Chat is unavailable until the store is connected to its database.', rights: 'All rights reserved', loading: 'Loading...', err: 'Something went wrong, try again', soon: 'Soon', addFav: 'Add to wishlist', cur: 'EGP', pcs: 'pcs', free: 'Free', shipUnavail: 'Shipping to this governorate is not available right now', fromPrice: 'From', share: 'Share', msgSent: 'Sent', ordersEmpty: 'No orders yet', fav_empty: 'Wishlist is empty', features: 'Features', choose: 'Choose', cities: 'City', tapTrack: 'Track' }
+  };
+  TZ.lang = LS('tz_lang', 'ar');
+  TZ.t = (k, v) => { let s = (D[TZ.lang] && D[TZ.lang][k]) || D.en[k] || k; if (v) for (const x in v) s = s.replace('{' + x + '}', v[x]); return s; };
+  TZ.L = (o, f) => (o ? (TZ.lang === 'ar' ? o[f + '_ar'] || o[f + '_en'] : o[f + '_en'] || o[f + '_ar']) : '');
+  TZ.money = (n) => Number(n || 0).toLocaleString(TZ.lang === 'ar' ? 'ar-EG' : 'en-US', { maximumFractionDigits: 2 }) + ' ' + TZ.t('cur');
+  const langHooks = [];
+  TZ.onLang = (fn) => langHooks.push(fn);
+  TZ.setLang = (l) => { TZ.lang = l; SS('tz_lang', l); applyDir(); TZ.layout(); langHooks.forEach((f) => f()); };
+  function applyDir() { document.documentElement.lang = TZ.lang; document.documentElement.dir = TZ.lang === 'ar' ? 'rtl' : 'ltr'; TZ.$$('[data-i18n]').forEach((e) => (e.textContent = TZ.t(e.dataset.i18n))); TZ.$$('[data-i18n-ph]').forEach((e) => (e.placeholder = TZ.t(e.dataset.i18nPh))); }
+  TZ.applyDir = applyDir;
+
+  /* ---------- demo data (only used while Supabase is not configured; read-only) ---------- */
+  const svg = (t, c) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='600' height='750'><rect width='600' height='750' fill='${c}'/><text x='50%' y='50%' fill='#fff' font-size='44' font-family='sans-serif' text-anchor='middle'>${t}</text></svg>`);
+  const DEMO = {
+    categories: [
+      { id: 'c1', parent_id: null, slug: 'men', name_ar: 'رجالي', name_en: 'Men' }, { id: 'c2', parent_id: null, slug: 'women', name_ar: 'حريمي', name_en: 'Women' }, { id: 'c3', parent_id: null, slug: 'kids', name_ar: 'أطفال', name_en: 'Kids' },
+      { id: 'c4', parent_id: 'c1', slug: 'pants', name_ar: 'بناطيل', name_en: 'Pants' }, { id: 'c5', parent_id: 'c1', slug: 't-shirts', name_ar: 'تيشيرتات', name_en: 'T-Shirts' }, { id: 'c6', parent_id: null, slug: 'accessories', name_ar: 'اكسسوارات', name_en: 'Accessories' }
+    ],
+    products: [1, 2, 3, 4, 5, 6].map((i) => ({ id: 'p' + i, slug: 'demo-' + i, sku: 'DEMO-' + i, name_ar: 'منتج تجريبي ' + i, name_en: 'Demo product ' + i, desc_ar: 'وصف تجريبي', desc_en: 'Sample description', features_ar: 'قطن 100%\nمريح', features_en: '100% cotton\nComfortable', category_id: i % 2 ? 'c5' : 'c4', price: 300 + i * 50, old_price: i % 3 === 0 ? 600 : null, status: 'active', badges: i === 1 ? ['new'] : i === 3 ? ['sale'] : [], featured: i < 3, sold_count: 10 - i, created_at: new Date(Date.now() - i * 864e5).toISOString(), product_images: [{ url: svg('TOP ZERO ' + i, i % 2 ? '#111' : '#444'), is_main: true, sort: 0 }], product_variants: [{ id: 'v' + i + 'a', color: 'Black', size: 'M' }, { id: 'v' + i + 'b', color: 'Black', size: 'L' }], categories: null }))
+  };
+  const DEMO_SET = { store: { name_ar: 'توب زيرو', name_en: 'TOP ZERO', tagline_ar: 'من أجل راحتك', tagline_en: 'For Your Comfort', email: 'topzerostore@gmail.com', whatsapp: '201031647284', facebook: 'https://www.facebook.com/share/1Kqpcyc4X4/', instagram: 'https://www.instagram.com/topzero.0000' }, home: { hero: { title_ar: 'من أجل راحتك', title_en: 'For Your Comfort', sub_ar: 'ستريت وير مصري بتصميم مريح', sub_en: 'Egyptian streetwear made for comfort', btn_ar: 'تسوق الآن', btn_en: 'Shop now', link: 'shop.html', image: '' }, sections: ['categories', 'new', 'best', 'featured', 'sale', 'about', 'social'].map((id) => ({ id, on: true })), about_ar: 'TOP ZERO براند ملابس مصري ستريت وير.', about_en: 'TOP ZERO is an Egyptian streetwear brand.' }, meta: {}, automation: {}, whatsapp: {} };
+
+  /* ---------- data layer ---------- */
+  let _set, _cats;
+  TZ.settings = async () => {
+    if (_set) return _set;
+    if (TZ.demo) return (_set = DEMO_SET);
+    const { data } = await TZ.db.from('settings').select('key,value');
+    _set = Object.assign({}, DEMO_SET); (data || []).forEach((r) => (_set[r.key] = r.value)); return _set;
+  };
+  TZ.categories = async () => {
+    if (_cats) return _cats;
+    if (TZ.demo) return (_cats = DEMO.categories);
+    const { data } = await TZ.db.from('categories').select('*').eq('active', true).order('sort'); return (_cats = data || []);
+  };
+  const SEL = '*, product_images(url,is_main,sort), product_variants(id,color,size)';
+  TZ.products = async (o = {}) => {
+    let rows;
+    if (TZ.demo) rows = DEMO.products.slice();
+    else {
+      let q = TZ.db.from('products').select(SEL).in('status', ['active', 'out_of_stock']);
+      if (o.slug) q = q.eq('slug', o.slug);
+      if (o.limit) q = q.limit(o.limit);
+      const { data, error } = await q; if (error) throw error; rows = data || [];
+    }
+    if (o.slug) rows = rows.filter((p) => p.slug === o.slug);
+    if (o.cats) rows = rows.filter((p) => o.cats.includes(p.category_id));
+    if (o.q) { const s = o.q.toLowerCase(); rows = rows.filter((p) => [p.name_ar, p.name_en, p.sku, p.desc_ar, p.desc_en].join(' ').toLowerCase().includes(s)); }
+    if (o.flag === 'featured') rows = rows.filter((p) => p.featured);
+    if (o.flag === 'sale') rows = rows.filter((p) => p.old_price && p.old_price > p.price);
+    const so = { new: (a, b) => new Date(b.created_at) - new Date(a.created_at), best: (a, b) => b.sold_count - a.sold_count, asc: (a, b) => a.price - b.price, desc: (a, b) => b.price - a.price }[o.sort || 'new'];
+    rows.sort(so);
+    return rows;
+  };
+  TZ.availability = async (ids) => {
+    if (TZ.demo) return Object.fromEntries(DEMO.products.flatMap((p) => p.product_variants.map((v) => [v.id, 5])));
+    if (!ids.length) return {};
+    const { data } = await TZ.db.from('variant_availability').select('variant_id,available').in('product_id', ids);
+    return Object.fromEntries((data || []).map((r) => [r.variant_id, r.available]));
+  };
+  TZ.img = (p) => { const im = (p.product_images || []).slice().sort((a, b) => (b.is_main - a.is_main) || (a.sort - b.sort)); return im[0] ? im[0].url : TZ.cfg('LOGO'); };
+  TZ.imgs = (p) => (p.product_images || []).slice().sort((a, b) => (b.is_main - a.is_main) || (a.sort - b.sort)).map((i) => i.url);
+  TZ.cfg = (k) => C[k];
+  TZ.pct = (p) => (p.old_price && p.old_price > p.price ? Math.round((1 - p.price / p.old_price) * 100) : 0);
+
+  /* ---------- favourites (local + synced to account when logged in) ---------- */
+  TZ.favs = () => LS('tz_favs', []);
+  TZ.toggleFav = async (id) => {
+    let f = TZ.favs(); const on = !f.includes(id); f = on ? [...f, id] : f.filter((x) => x !== id); SS('tz_favs', f);
+    if (TZ.db) { const { data } = await TZ.db.auth.getSession(); const u = data.session && data.session.user; if (u) { if (on) await TZ.db.from('favourites').upsert({ user_id: u.id, product_id: id }); else await TZ.db.from('favourites').delete().eq('user_id', u.id).eq('product_id', id); } }
+    return on;
+  };
+
+  /* ---------- product card ---------- */
+  TZ.card = (p) => {
+    const d = TZ.pct(p), fav = TZ.favs().includes(p.id);
+    const bd = (p.badges || []).map((b) => `<i>${{ new: TZ.lang === 'ar' ? 'جديد' : 'New', sale: TZ.lang === 'ar' ? 'خصم' : 'Sale', best_seller: TZ.lang === 'ar' ? 'الأكثر مبيعاً' : 'Best Seller' }[b] || TZ.esc(b)}</i>`).join('');
+    return `<a class="card reveal" href="product.html?p=${encodeURIComponent(p.slug)}"><div class="im">${d ? `<span class="disc">-${d}%</span>` : ''}<button class="fav ${fav ? 'on' : ''}" data-fav="${p.id}" aria-label="fav">${fav ? '♥' : '♡'}</button><img loading="lazy" src="${TZ.esc(TZ.img(p))}" alt="${TZ.esc(TZ.L(p, 'name'))}"><div class="bdg">${p.status === 'out_of_stock' ? `<i>${TZ.t('outStock')}</i>` : ''}${bd}</div></div><div class="bd"><div class="nm">${TZ.esc(TZ.L(p, 'name'))}</div><div class="pr"><b>${TZ.money(p.price)}</b>${d ? `<s>${TZ.money(p.old_price)}</s>` : ''}</div></div></a>`;
+  };
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-fav]'); if (!b) return; e.preventDefault(); e.stopPropagation();
+    const on = await TZ.toggleFav(b.dataset.fav); b.classList.toggle('on', on); b.textContent = on ? '♥' : '♡'; TZ.badges();
+  });
+  TZ.reveal = () => { const io = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { threshold: 0.08 }); TZ.$$('.reveal:not(.in)').forEach((e) => io.observe(e)); setTimeout(() => TZ.$$('.reveal:not(.in)').forEach((e) => e.getBoundingClientRect().top < innerHeight && e.classList.add('in')), 150); };
+
+  /* ---------- cart ---------- */
+  TZ.cart = { get: () => LS('tz_cart', []), set: (c) => { SS('tz_cart', c); TZ.badges(); },
+    add(item) { const c = this.get(); const f = c.find((x) => x.variant_id === item.variant_id); if (f) f.qty = Math.min(f.qty + item.qty, item.max || 99); else c.push(item); this.set(c); },
+    count() { return this.get().reduce((a, b) => a + b.qty, 0); }, clear() { this.set([]); } };
+  TZ.badges = () => { const a = TZ.$('#cartN'), b = TZ.$('#favN'); if (a) { a.textContent = TZ.cart.count(); a.classList.toggle('hide', !TZ.cart.count()); } if (b) { b.textContent = TZ.favs().length; b.classList.toggle('hide', !TZ.favs().length); } };
+
+  /* ---------- analytics + Meta Pixel (only after consent) ---------- */
+  TZ.consent = () => LS('tz_consent', null);
+  const utm = () => { const u = LS('tz_utm', null); const q = new URLSearchParams(location.search); const n = {}; ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid'].forEach((k) => q.get(k) && (n[k] = q.get(k))); if (Object.keys(n).length) { SS('tz_utm', n); return n; } return u; };
+  TZ.utm = utm; utm();
+  const sid = () => { let s = localStorage.getItem('tz_sid'); if (!s) { s = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('tz_sid', s); } return s; };
+  let pixelReady = false;
+  async function loadPixel() {
+    const s = await TZ.settings(); const m = s.meta || {};
+    if (pixelReady || !m.pixel_enabled || !m.pixel_id) return; pixelReady = true;
+    !function (f, b, e, v, n, t, s) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); }; if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = []; t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s); }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+    fbq('init', m.pixel_id); fbq('track', 'PageView');
+  }
+  TZ.track = async (name, o = {}) => {
+    const c = TZ.consent(); if (!c || !c.analytics) return;
+    const eid = name + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+    if (TZ.db) TZ.db.rpc('track_event', { p_name: name, p_session: sid(), p_product: o.product_id || null, p_value: o.value || null, p_utm: utm() }).then(() => {}, () => {});
+    await loadPixel();
+    if (window.fbq && name !== 'PageView' && name !== 'BuyNowClick') fbq('track', name, o.fb || {}, { eventID: eid });
+    return eid;
+  };
+  function cookieBar() {
+    if (TZ.consent()) { if (TZ.consent().analytics) { loadPixel(); } return; }
+    const el = document.createElement('div'); el.className = 'cookie open';
+    el.innerHTML = `<div class="wrap"><span>${TZ.t('cookieTxt')}</span><span><button class="btn sm o" id="ckN">${TZ.t('reject')}</button> <button class="btn sm" id="ckY">${TZ.t('accept')}</button></span></div>`;
+    document.body.appendChild(el);
+    const set = (a) => { SS('tz_consent', { analytics: a, at: Date.now() }); el.remove(); if (a) { TZ.track('PageView'); } };
+    TZ.$('#ckY', el).onclick = () => set(true); TZ.$('#ckN', el).onclick = () => set(false);
+  }
+
+  /* ---------- layout ---------- */
+  TZ.layout = async () => {
+    const s = await TZ.settings(), st = s.store || {};
+    const logo = C.LOGO || 'assets/logo.svg';
+    document.documentElement.style.setProperty('--logo', `url("${logo}")`);
+    if (!TZ.$('.wm')) { const w = document.createElement('div'); w.className = 'wm'; document.body.prepend(w); }
+    const page = document.body.dataset.page, a = (id, k) => `<a href="${id}" class="${page === id.split('.')[0] ? 'on' : ''}">${TZ.t(k)}</a>`;
+    const ann = TZ.lang === 'ar' ? st.announcement_ar : st.announcement_en;
+    const top = (TZ.demo ? `<div class="demo">${TZ.t('demo')}</div>` : '') + (ann ? `<div class="topbar">${TZ.esc(ann)}</div>` : '');
+    const h = TZ.$('#hdr'); if (h) h.innerHTML = top + `<header class="hd"><div class="wrap row"><button class="ic burger" id="bg"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><a class="logo" href="index.html"><img src="${logo}" alt="logo"><span>${TZ.esc(TZ.L(st, 'name'))}</span></a><nav class="nav" id="nav">${a('index.html', 'home')}${a('shop.html', 'shop')}${a('about.html', 'about')}${a('contact.html', 'contact')}${a('track.html', 'track')}</nav><span class="sp"></span><form class="sbox" action="shop.html"><input name="q" placeholder="${TZ.t('search')}" value="${TZ.esc(TZ.qs('q') || '')}"><button aria-label="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/></svg></button></form><button class="ic" id="lg" title="Language">${TZ.lang === 'ar' ? 'EN' : 'ع'}</button><a class="ic" href="wishlist.html" title="${TZ.t('wishlist')}">♡<span class="n hide" id="favN"></span></a><a class="ic" href="account.html" title="${TZ.t('account')}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></a><a class="ic" href="cart.html" title="${TZ.t('cart')}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l3 12h11l2-8H6"/></svg><span class="n hide" id="cartN"></span></a></div></header>`;
+    const f = TZ.$('#ftr'); if (f) f.innerHTML = `<footer class="ft"><div class="wrap"><div class="cols"><div><h4>${TZ.esc(TZ.L(st, 'name'))}</h4><p>${TZ.esc(TZ.L(st, 'tagline'))}</p></div><div><h4>${TZ.t('shop')}</h4><a href="shop.html">${TZ.t('all')}</a><a href="track.html">${TZ.t('track')}</a><a href="account.html">${TZ.t('account')}</a></div><div><h4>${TZ.t('about')}</h4><a href="about.html">${TZ.t('about')}</a><a href="shipping.html">${TZ.t('shipping')}</a><a href="faq.html">${TZ.t('faq')}</a><a href="privacy.html">${TZ.t('privacy')}</a><a href="terms.html">${TZ.t('terms')}</a><a href="contact.html">${TZ.t('contact')}</a></div><div><h4>${TZ.t('followUs')}</h4>${st.facebook ? `<a target="_blank" rel="noopener" href="${TZ.esc(st.facebook)}">Facebook</a>` : ''}${st.instagram ? `<a target="_blank" rel="noopener" href="${TZ.esc(st.instagram)}">Instagram</a>` : ''}${st.whatsapp ? `<a target="_blank" rel="noopener" href="https://wa.me/${TZ.esc(st.whatsapp)}">WhatsApp</a>` : ''}${st.email ? `<a href="mailto:${TZ.esc(st.email)}">${TZ.esc(st.email)}</a>` : ''}</div></div><div class="cp">© ${new Date().getFullYear()} TOP ZERO. ${TZ.t('rights')}</div></div></footer>`;
+    const lg = TZ.$('#lg'); if (lg) lg.onclick = () => TZ.setLang(TZ.lang === 'ar' ? 'en' : 'ar');
+    const bg = TZ.$('#bg'); if (bg) bg.onclick = () => TZ.$('#nav').classList.toggle('open');
+    fab(st); TZ.badges(); applyDir();
+  };
+
+  /* ---------- floating buttons + AI chat ---------- */
+  let chatLoaded = false;
+  function fab(st) {
+    let el = TZ.$('#fab'); if (!el) { el = document.createElement('div'); el.id = 'fab'; el.className = 'fab'; document.body.appendChild(el); }
+    el.innerHTML = `<a class="wa" target="_blank" rel="noopener" href="https://wa.me/${TZ.esc(st.whatsapp || '')}" aria-label="WhatsApp"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></a><button class="ai" id="aiBtn" aria-label="chat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L3 21l1.8-5.5A8 8 0 1 1 21 12z"/></svg></button>`;
+    TZ.$('#aiBtn').onclick = () => { const w = chatBox(); w.classList.toggle('open'); if (w.classList.contains('open')) startChat(); };
+  }
+  function chatBox() {
+    let w = TZ.$('#chat'); if (w) { TZ.$('.h span', w).textContent = TZ.t('chatTitle'); return w; }
+    w = document.createElement('div'); w.id = 'chat'; w.className = 'chat';
+    w.innerHTML = `<div class="h"><span>${TZ.t('chatTitle')}</span><button class="ic" style="color:#fff;width:28px;height:28px" id="chX"><svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div><div class="b" id="chB"></div><form id="chF"><input id="chI" autocomplete="off" placeholder="${TZ.t('chatPh')}"><button class="btn sm">${TZ.t('send')}</button></form>`;
+    document.body.appendChild(w); TZ.$('#chX').onclick = () => w.classList.remove('open');
+    TZ.$('#chF').onsubmit = async (e) => { e.preventDefault(); const i = TZ.$('#chI'), v = i.value.trim(); if (!v) return; i.value = ''; push('c', v); await chatCall('send', { text: v }); };
+    return w;
+  }
+  const push = (r, t) => { const b = TZ.$('#chB'); const d = document.createElement('div'); d.className = 'm ' + (r === 'c' ? 'c' : 'a'); d.textContent = t; b.appendChild(d); b.scrollTop = 1e6; };
+  let chatSess = LS('tz_chat', null), lastId = 0, poll;
+  async function chatCall(action, body) {
+    if (TZ.demo) { push('a', TZ.t('chatOff')); return; }
+    try {
+      const r = await fetch(C.SUPABASE_URL + '/functions/v1/support-chat', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + C.SUPABASE_ANON_KEY }, body: JSON.stringify(Object.assign({ action, session: chatSess, lang: TZ.lang }, body)) });
+      const j = await r.json(); if (j.session) { chatSess = j.session; SS('tz_chat', chatSess); }
+      (j.messages || []).forEach((m) => { if (m.id > lastId) { lastId = m.id; if (m.role !== 'customer') push('a', m.content); } });
+      return j;
+    } catch (e) { push('a', TZ.t('err')); }
+  }
+  async function startChat() {
+    if (chatLoaded) return; chatLoaded = true; push('a', TZ.t('chatHi'));
+    if (TZ.demo) { push('a', TZ.t('chatOff')); return; }
+    if (chatSess) await chatCall('poll', {});
+    poll = setInterval(() => TZ.$('#chat').classList.contains('open') && chatSess && chatCall('poll', {}), 4000);
+  }
+
+  /* ---------- governorates ---------- */
+  TZ.govs = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'البحيرة', 'المنوفية', 'الغربية', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'شمال سيناء', 'جنوب سيناء', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'الوادي الجديد', 'مطروح'];
+
+  /* ---------- boot ---------- */
+  TZ.boot = async (init) => {
+    applyDir(); await TZ.layout(); cookieBar();
+    TZ.onLang(() => init()); await init(); TZ.reveal();
+    const c = TZ.consent(); if (c && c.analytics) TZ.track('PageView');
+  };
+})();
