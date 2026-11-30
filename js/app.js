@@ -144,7 +144,7 @@
   TZ.layout = async () => {
     const s = await TZ.settings(), st = s.store || {};
     const logo = C.LOGO || 'assets/logo.svg';
-    document.documentElement.style.setProperty('--logo', `url("${logo}")`);
+    document.documentElement.style.setProperty('--logo', `url("${new URL(logo, document.baseURI).href}")`);
     if (!TZ.$('.wm')) { const w = document.createElement('div'); w.className = 'wm'; document.body.prepend(w); }
     const page = document.body.dataset.page, a = (id, k) => `<a href="${id}" class="${page === id.split('.')[0] ? 'on' : ''}">${TZ.t(k)}</a>`;
     const ann = TZ.lang === 'ar' ? st.announcement_ar : st.announcement_en;
