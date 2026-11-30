@@ -9,15 +9,15 @@
   const money = (n) => Number(n || 0).toLocaleString('ar-EG', { maximumFractionDigits: 2 }) + ' ج.م';
   const dt = (d) => (d ? new Date(d).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' }) : '');
   const toast = (m, err) => { const d = document.createElement('div'); d.textContent = m; if (err) d.className = 'e'; $('#toast').appendChild(d); setTimeout(() => d.remove(), err ? 6000 : 2800); };
-  const ERRS = { forbidden: 'ليس لديك صلاحية لهذا الإجراء', negative_stock: 'الكمية غير كافية', user_not_found: 'المستخدم غير موجود: لازم يسجل حساب الأول', owner_already_exists: 'يوجد مالك بالفعل' };
+  const ERRS = { forbidden: 'ليس لديك صلاحية لهذا الإجراء', negative_stock: 'الكمية غير كافية', user_not_found: 'المستخدم غير موجود: لازم يسجل حساب الأول', owner_already_exists: 'يوجد مالك بالفعل', last_owner: 'لا يمكن إيقاف أو حذف آخر مالك', self_change: 'لا يمكنك إيقاف أو تغيير حسابك أنت', email_exists: 'الإيميل ده عنده حساب بالفعل', weak_password: 'كلمة المرور لازم 8 أحرف على الأقل', bad_email: 'الإيميل غير صحيح', create_failed: 'تعذر إنشاء الحساب' };
   const shrink = (f) => new Promise((res) => { if (!/^image\/(jpe?g|png|webp)/.test(f.type) || f.size < 300000) return res(f); const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); c.toBlob((b) => { URL.revokeObjectURL(u); res(b ? new File([b], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : f); }, 'image/jpeg', 0.85); }; im.onerror = () => res(f); im.src = u; });
   const fail = (e) => { const m = String((e && e.message) || e); const k = Object.keys(ERRS).find((x) => m.includes(x)); toast(k ? ERRS[k] : m, true); return null; };
   const rpc = async (n, a) => { const { data, error } = await sb.rpc(n, a); if (error) return fail(error) && null; return data === null || data === undefined ? true : data; };
   const ST = { pending: 'في انتظار التأكيد', confirmed: 'تم التأكيد', processing: 'قيد التجهيز', shipped: 'تم الشحن', delivered: 'تم التسليم', cancelled: 'ملغي', returned: 'مرتجع' };
   const PST = { draft: 'مسودة', active: 'منشور', out_of_stock: 'نفد المخزون', hidden: 'مخفي', archived: 'مؤرشف' };
-  const ROLES = { owner: 'مالك', manager: 'مدير', inventory: 'مخزون', orders: 'طلبات', content: 'محتوى' };
+  const ROLES = { owner: 'مالك', staff: 'موظف', manager: 'مدير', inventory: 'مخزون', orders: 'طلبات', content: 'محتوى' };
   const slugify = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item';
-  let me = null, role = null;
+  let me = null, role = null, perms = {};
 
   /* ---------- helpers: modal, form, data table ---------- */
   function modal(html, wide) { const m = document.createElement('div'); m.className = 'mdl'; m.innerHTML = '<div>' + html + '</div>'; m.addEventListener('mousedown', (e) => { if (e.target === m) m.remove(); }); document.body.appendChild(m); m.close = () => m.remove(); return m; }
@@ -79,19 +79,20 @@
 
   /* ---------- TABS ---------- */
   const TABS = [
-    ['home', 'الرئيسية', null], ['dashboard', 'لوحة الإحصائيات', null], ['orders', 'الطلبات', ['manager', 'orders']], ['products', 'المنتجات', ['manager', 'content']], ['categories', 'التصنيفات', ['manager', 'content']],
-    ['inventory', 'المخزون', ['manager', 'inventory']], ['warehouses', 'المخازن والفروع', ['manager']], ['customers', 'العملاء', ['manager', 'orders']], ['coupons', 'الكوبونات والعروض', ['manager']],
-    ['shipping', 'الشحن', ['manager']], ['reviews', 'التقييمات', ['manager', 'content']], ['homepage', 'محتوى الصفحة الرئيسية', ['manager', 'content']], ['chats', 'خدمة العملاء والمحادثات', ['manager', 'orders', 'content']],
-    ['assistant', 'مساعد الإدارة الذكي', null], ['whatsapp', 'إعدادات واتساب', ['manager', 'orders']], ['reports', 'التقارير', ['manager']], ['settings', 'إعدادات المتجر', ['manager', 'content']],
-    ['users', 'المستخدمون والصلاحيات', ['owner']], ['audit', 'سجل العمليات', ['manager']]
+    ['home', 'الرئيسية', null], ['dashboard', 'لوحة الإحصائيات', 'reports'], ['orders', 'الطلبات', 'orders'], ['products', 'المنتجات', 'products'], ['categories', 'التصنيفات', 'products'],
+    ['inventory', 'المخزون', 'stock'], ['warehouses', 'المخازن والفروع', 'stock'], ['customers', 'العملاء', 'customers'], ['coupons', 'الكوبونات والعروض', 'coupons'],
+    ['shipping', 'الشحن', 'shipping'], ['reviews', 'التقييمات', 'products'], ['homepage', 'محتوى الصفحة الرئيسية', 'settings'], ['chats', 'خدمة العملاء والمحادثات', 'chat'],
+    ['assistant', 'مساعد الإدارة الذكي', 'owner'], ['whatsapp', 'إعدادات واتساب', 'settings'], ['reports', 'التقارير', 'reports'], ['settings', 'إعدادات المتجر', 'settings'],
+    ['visitors', 'الزوار والتتبع', 'visitors'], ['users', 'المستخدمون والصلاحيات', 'owner'], ['audit', 'سجل العمليات', 'audit']
   ];
-  const ICO = { dashboard: '📊', orders: '🧾', products: '👕', inventory: '📦', warehouses: '🏬', shipping: '🚚', reviews: '⭐', categories: '🗂', coupons: '🏷', customers: '👥', chats: '💬', assistant: '🤖', whatsapp: '📱', users: '🔑', audit: '📜', settings: '⚙️', homepage: '🏠', reports: '📈', home: '🏠', banners: '🖼', pages: '📄', automation: '⚡' };
-  const allowed = (r) => !r || role === 'owner' || r.includes(role);
+  const ICO = { dashboard: '📊', orders: '🧾', products: '👕', inventory: '📦', warehouses: '🏬', shipping: '🚚', reviews: '⭐', categories: '🗂', coupons: '🏷', customers: '👥', chats: '💬', assistant: '🤖', whatsapp: '📱', users: '🔑', visitors: '👁', audit: '📜', settings: '⚙️', homepage: '🏠', reports: '📈', home: '🏠', banners: '🖼', pages: '📄', automation: '⚡' };
+  const lvl = (sec) => (role === 'owner' ? 'edit' : (perms && perms[sec]) || 'none');
+  const allowed = (r) => !r || role === 'owner' || (r !== 'owner' && lvl(r) !== 'none');
   const V = {};
 
   const TILE = { dashboard: 'li', orders: 'li', products: 'li' };
   V.home = async (view) => {
-    const tabs = TABS.filter((t) => t[0] !== 'home' && allowed(t[2])); const canO = allowed(['manager', 'orders']);
+    const tabs = TABS.filter((t) => t[0] !== 'home' && allowed(t[2])); const canO = allowed('orders');
     view.innerHTML = `<div class="hm"><div class="hsum" id="hs"></div><div class="tiles">${tabs.map((t) => `<a class="tile" href="#${t[0]}" data-tile="${t[0]}"><span class="ti">${ICO[t[0]] || '•'}</span><b>${esc(t[1])}</b><em class="tb" hidden></em></a>`).join('')}</div></div>`;
     if (!canO) return;
     try { const d0 = new Date(); d0.setHours(0, 0, 0, 0);
@@ -289,7 +290,7 @@
     const FM = [{ k: 'pixel_enabled', l: 'تشغيل Meta Pixel (بعد موافقة العميل على الكوكيز فقط)', t: 'checkbox' }, { k: 'pixel_id', l: 'Pixel ID' }];
     const FA = [{ k: 'automation_enabled', l: 'مفتاح الأتمتة الرئيسي (يوقف كل الذكاء الاصطناعي لو أُغلق)', t: 'checkbox' }, { k: 'ai_agent_enabled', l: 'تشغيل مساعد الإدارة الذكي', t: 'checkbox' }, { k: 'support_bot_enabled', l: 'تشغيل بوت خدمة العملاء', t: 'checkbox' }];
     view.innerHTML = `<div class="tt"><h1>إعدادات المتجر</h1></div><div class="pnl"><h3>بيانات المتجر</h3>${formHTML(FS, st)}<p><button class="btn" id="s1">حفظ</button></p></div><div class="pnl"><h3>Meta Pixel</h3>${formHTML(FM, me2)}<p class="mut">Conversions API وكتالوج المنتجات غير مفعّلين في هذه النسخة (راجع README).</p><p><button class="btn" id="s2">حفظ</button></p></div><div class="pnl"><h3>مفاتيح الأتمتة والذكاء الاصطناعي</h3>${formHTML(FA, { automation_enabled: true, ai_agent_enabled: true, support_bot_enabled: true, ...au })}<p><button class="btn" id="s3">حفظ</button></p></div>`;
-    if (allowed(['manager'])) {
+    if (lvl('settings') === 'edit') {
       const tg = await getSet('private_telegram'); const box = document.createElement('div'); box.className = 'pnl';
       box.innerHTML = `<h3>إشعار تليجرام بالطلبات الجديدة</h3><p class="mut">1) افتح @BotFather في تليجرام وابعت /newbot واختار اسم، وانسخ التوكن اللي هيبعتهولك. 2) افتح البوت الجديد واضغط Start. 3) الصق التوكن هنا واضغط "ابحث عن محادثتي" ثم "رسالة تجربة" ثم حفظ. التوكن بيتخزن في قاعدة بياناتك أنت بس (للمالك والمدير فقط).</p><label class="ck" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tge" ${tg.enabled ? 'checked' : ''}> تشغيل الإشعار</label><label style="display:block;margin:10px 0">توكن البوت<input style="display:block;width:100%;margin-top:4px" id="tgt" type="password" autocomplete="off" value="${esc(tg.token || '')}" placeholder="123456:ABC..."></label><label style="display:block;margin:10px 0">Chat ID<input style="display:block;width:100%;margin-top:4px" id="tgc" value="${esc(tg.chat_id || '')}" inputmode="numeric"></label><div class="toolbar"><button class="btn sm o" id="tgf">ابحث عن محادثتي</button><button class="btn sm o" id="tgx">رسالة تجربة</button><button class="btn sm" id="tgs">حفظ</button></div><div id="tgm" class="mut"></div>`;
       view.appendChild(box); const say = (t, e) => { $('#tgm').innerHTML = `<div class="msg ${e ? 'err' : ''}">${esc(t)}</div>`; };
@@ -376,13 +377,40 @@
     $('#dy').onchange = go; go();
   };
 
-  /* ---------- USERS & AUDIT ---------- */
+  /* ---------- USERS & PERMISSIONS ---------- */
+  const SECS = [['orders', 'الطلبات'], ['products', 'المنتجات والتصنيفات والتقييمات'], ['stock', 'المخزون والمخازن'], ['customers', 'العملاء'], ['coupons', 'الكوبونات والعروض'], ['shipping', 'الشحن'], ['settings', 'إعدادات المتجر والصفحة الرئيسية وواتساب'], ['chat', 'المحادثات وخدمة العملاء (شات العملاء مع المساعد الذكي)'], ['visitors', 'الزوار والتتبع'], ['reports', 'الإحصائيات والتقارير'], ['audit', 'سجل العمليات']];
+  const LV = { none: 'ممنوع', view: 'مشاهدة فقط', edit: 'مشاهدة وتعديل' };
+  const allP = (v, audit) => Object.fromEntries(SECS.map(([k]) => [k, k === 'audit' ? audit : v]));
+  const TPL = [
+    ['cs', 'خدمة عملاء', { orders: 'view', customers: 'view', chat: 'edit' }],
+    ['ord', 'مسؤول طلبات', { orders: 'edit', customers: 'view', shipping: 'view', chat: 'view' }],
+    ['prod', 'مدير منتجات', { products: 'edit', stock: 'edit', coupons: 'view' }],
+    ['inv', 'مسؤول مخزون', { stock: 'edit', products: 'view' }],
+    ['mkt', 'تسويق', { coupons: 'edit', products: 'view', visitors: 'view', reports: 'view', settings: 'view' }],
+    ['vw', 'مشاهدة فقط', allP('view', 'none')],
+    ['all', 'كل الصلاحيات', allP('edit', 'edit')]
+  ];
+  const permSummary = (p) => { const e = SECS.filter(([k]) => (p || {})[k] === 'edit').map((x) => x[1].split(' ')[0]), v = SECS.filter(([k]) => (p || {})[k] === 'view').map((x) => x[1].split(' ')[0]); return `${e.length ? `<b>تعديل:</b> ${esc(e.join('، '))}<br>` : ''}${v.length ? `<b>مشاهدة:</b> ${esc(v.join('، '))}` : ''}` || '<span class="mut">بدون صلاحيات</span>'; };
+  const permMatrix = (p) => `<div class="tplrow"><small class="mut">قوالب جاهزة (تقدر تعدل بعدها):</small> ${TPL.map(([k, n]) => `<button type="button" class="btn sm o" data-tpl="${k}">${esc(n)}</button>`).join(' ')}</div><div class="pm">${SECS.map(([k, n]) => `<div class="pr"><span>${esc(n)}</span><div class="seg" data-sec="${k}">${['none', 'view', 'edit'].map((l) => `<label><input type="radio" name="p_${k}" value="${l}" ${((p || {})[k] || 'none') === l ? 'checked' : ''}><i>${LV[l]}</i></label>`).join('')}</div></div>`).join('')}</div>`;
+  const readMatrix = (el) => { const o = {}; SECS.forEach(([k]) => { const c = $(`input[name="p_${k}"]:checked`, el); if (c && c.value !== 'none') o[k] = c.value; }); return o; };
+  const bindTpl = (el) => $$('[data-tpl]', el).forEach((b) => (b.onclick = () => { const t = TPL.find((x) => x[0] === b.dataset.tpl)[2]; SECS.forEach(([k]) => { const r = $(`input[name="p_${k}"][value="${t[k] || 'none'}"]`, el); if (r) r.checked = true; }); }));
+  const adminFn = async (body) => { const { data: s } = await sb.auth.getSession(); try { const r = await fetch(C.SUPABASE_URL + '/functions/v1/admin-users', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + s.session.access_token }, body: JSON.stringify(body) }); const j = await r.json(); if (!r.ok || j.error) { fail({ message: j.error || 'error' }); return null; } return j; } catch (e) { fail(e); return null; } };
   V.users = async (view) => {
     const r = await sb.from('staff').select('*').order('created_at'); if (r.error) return fail(r.error);
-    view.innerHTML = `<div class="tt"><h1>المستخدمون والصلاحيات</h1></div><div class="pnl"><h3>إضافة مسؤول</h3><p class="mut">الشخص لازم يكون عمل حساب أولاً من صفحة الحساب في المتجر بنفس الإيميل.</p><div class="toolbar"><input id="ue" type="email" placeholder="الإيميل"><select id="ur">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><button class="btn sm" id="ua">إضافة</button></div></div><div class="pnl" id="tb"></div><p class="mut">مالك: كل شيء. مدير: كل شيء عدا المستخدمين. مخزون: المخزون فقط. طلبات: الطلبات والعملاء. محتوى: المنتجات والصفحة الرئيسية والتقييمات.</p>`;
-    dtable($('#tb'), { rows: r.data, searchKeys: ['email'], cols: [{ k: 'email', l: 'الإيميل' }, { k: 'role', l: 'الدور', f: (x) => `<select data-r="${x.user_id}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${k === x.role ? 'selected' : ''}>${v}</option>`).join('')}</select>` }, { k: 'active', l: 'نشط', f: (x) => `<input type="checkbox" data-a="${x.user_id}" ${x.active ? 'checked' : ''}>` }],
-      after: (el) => { $$('[data-r]', el).forEach((s) => (s.onchange = async () => { const u = await sb.from('staff').update({ role: s.value }).eq('user_id', s.dataset.r); u.error ? fail(u.error) : toast('تم تغيير الدور'); })); $$('[data-a]', el).forEach((c) => (c.onchange = async () => { const u = await sb.from('staff').update({ active: c.checked }).eq('user_id', c.dataset.a); u.error ? fail(u.error) : toast('تم'); })); } });
-    $('#ua').onclick = async () => { if (await rpc('add_staff', { p_email: $('#ue').value, p_role: $('#ur').value })) { toast('تمت الإضافة'); V.users(view); } };
+    view.innerHTML = `<div class="tt"><h1>المستخدمون والصلاحيات</h1><button class="btn" id="ua">+ إضافة موظف</button></div><div class="stl" id="sl"></div><p class="mut">المالك له كل الصلاحيات دائماً ولا يمكن إيقافه أو حذفه. كلمات المرور لا تظهر لأي أحد بعد حفظها، تقدر فقط تغيّرها.</p>`;
+    $('#sl').innerHTML = r.data.map((x) => { const me2 = x.user_id === me.id, own = x.role === 'owner'; return `<div class="pnl stc" data-u="${x.user_id}"><div class="sth"><div><b>${esc(x.email)}</b>${x.full_name ? ` <span class="mut">(${esc(x.full_name)})</span>` : ''}<br><small>${own ? '<span class="pill">مالك</span>' : '<span class="pill">موظف</span>'} ${me2 ? '<span class="pill">أنت</span>' : ''} ${x.active ? '' : '<span class="pill st-cancelled">موقوف</span>'}</small></div>${me2 || own ? '' : `<label class="sw"><input type="checkbox" data-a="${x.user_id}" ${x.active ? 'checked' : ''}> نشط</label>`}</div><p class="sps">${own ? '<b>كل الصلاحيات</b>' : permSummary(x.perms)}</p>${own ? '' : `<div class="sbn"><button class="btn sm" data-ep="${x.user_id}">الصلاحيات</button><button class="btn sm o" data-pw="${x.user_id}">تغيير كلمة المرور</button><button class="btn sm o" data-dl="${x.user_id}">حذف</button></div>`}</div>`; }).join('');
+    const byId = (id) => r.data.find((x) => x.user_id === id);
+    $$('[data-a]', view).forEach((c) => (c.onchange = async () => { const u = await sb.from('staff').update({ active: c.checked }).eq('user_id', c.dataset.a); if (u.error) { fail(u.error); c.checked = !c.checked; } else { toast(c.checked ? 'تم التفعيل' : 'تم الإيقاف'); V.users(view); } }));
+    $$('[data-ep]', view).forEach((b) => (b.onclick = () => { const x = byId(b.dataset.ep); const m = modal(`<h2>صلاحيات ${esc(x.email)}</h2>${permMatrix(x.perms)}<p style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="sv">حفظ</button><button class="btn o" id="cx">إغلاق</button></p>`, true); bindTpl(m); $('#cx', m).onclick = m.close; $('#sv', m).onclick = async () => { const u = await sb.from('staff').update({ perms: readMatrix(m), role: 'staff' }).eq('user_id', x.user_id); if (u.error) return fail(u.error); toast('تم حفظ الصلاحيات'); m.close(); V.users(view); }; }));
+    $$('[data-pw]', view).forEach((b) => (b.onclick = () => { const x = byId(b.dataset.pw); const m = modal(`<h2>تغيير كلمة مرور ${esc(x.email)}</h2><p class="mut">اكتب كلمة المرور الجديدة (8 أحرف على الأقل). ما حدش هيقدر يشوفها بعد الحفظ.</p><div class="fg"><label>كلمة المرور الجديدة<input type="password" id="np" autocomplete="new-password"></label></div><p style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="sv">حفظ</button><button class="btn o" id="cx">إغلاق</button></p>`); $('#cx', m).onclick = m.close; $('#sv', m).onclick = async () => { const j = await adminFn({ action: 'set_password', user_id: x.user_id, password: $('#np', m).value }); if (j) { toast('تم تغيير كلمة المرور'); m.close(); } }; }));
+    $$('[data-dl]', view).forEach((b) => (b.onclick = () => { const x = byId(b.dataset.dl); const m = modal(`<h2>حذف ${esc(x.email)}؟</h2><p class="mut">هيتمسح حساب الموظف نهائياً ومش هيقدر يدخل تاني. سجل عملياته السابقة يفضل محفوظ.</p><p style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="sv">نعم، احذف</button><button class="btn o" id="cx">إلغاء</button></p>`); $('#cx', m).onclick = m.close; $('#sv', m).onclick = async () => { const j = await adminFn({ action: 'delete', user_id: x.user_id }); if (j) { toast('تم الحذف'); m.close(); V.users(view); } }; }));
+    $('#ua').onclick = () => { const m = modal(`<h2>إضافة موظف</h2><div class="fg"><label>الإيميل<input type="email" id="ne" autocomplete="off"></label><label>الاسم (اختياري)<input id="nn"></label><label>كلمة المرور (8 أحرف على الأقل)<input type="password" id="npw" autocomplete="new-password"></label></div><h3>الصلاحيات</h3>${permMatrix({})}<p style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="sv">إضافة</button><button class="btn o" id="cx">إغلاق</button></p>`, true); bindTpl(m); $('#cx', m).onclick = m.close; $('#sv', m).onclick = async () => { const j = await adminFn({ action: 'create', email: $('#ne', m).value, full_name: $('#nn', m).value, password: $('#npw', m).value, perms: readMatrix(m) }); if (j) { toast('تمت إضافة الموظف'); m.close(); V.users(view); } }; };
+  };
+  V.visitors = async (view) => {
+    const r = await sb.from('events').select('*').order('at', { ascending: false }).limit(500); if (r.error) return fail(r.error);
+    const rows = r.data.map((x) => ({ ...x, src: (x.utm && x.utm.utm_source) || 'direct', ss: (x.session_id || '').slice(0, 8) }));
+    view.innerHTML = `<div class="tt"><h1>الزوار والتتبع</h1></div><p class="mut">آخر 500 حدث من الزوار اللي وافقوا على ملفات تتبع الإحصائيات. قرار الموافقة نفسه بيتخزن في متصفح الزائر فقط.</p><div class="pnl" id="tb"></div>`;
+    dtable($('#tb'), { rows, per: 30, searchKeys: ['name', 'ss', 'src'], filters: [{ k: 'name', l: 'كل الأحداث', opts: ['PageView', 'ViewContent', 'Search', 'AddToCart', 'InitiateCheckout', 'BuyNowClick', 'Purchase'].map((n) => [n, n]) }], cols: [{ k: 'at', l: 'الوقت', f: (x) => dt(x.at) }, { k: 'name', l: 'الحدث' }, { k: 'ss', l: 'الجلسة' }, { k: 'src', l: 'المصدر' }, { k: 'value', l: 'القيمة', f: (x) => (x.value ? money(x.value) : '') }] });
   };
   V.audit = async (view) => {
     const r = await sb.from('audit_log').select('*').order('at', { ascending: false }).limit(500); if (r.error) return fail(r.error);
@@ -394,7 +422,7 @@
 
   /* ---------- NEW ORDER ALERTS (badge + sound + browser notification) ---------- */
   function startAlerts() {
-    if (!allowed(['manager', 'orders'])) return;
+    if (!allowed('orders')) return;
     let last = null, ctx = null; const snd = () => localStorage.getItem('tz_snd') !== '0';
     const unlock = () => { try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); } catch (e) {} };
     document.addEventListener('pointerdown', unlock, { once: false });
@@ -419,13 +447,18 @@
     tick(); setInterval(tick, 20000);
   }
 
+  /* ---------- VIEW-ONLY LOCK (server RLS is the real guard; this hides the controls) ---------- */
+  (() => { const keep = (e) => e.closest('.toolbar,#sb,.mtop,.pager') || e.matches('#pp,#pn,#cx,[data-keep]') || /^(إغلاق|إلغاء|✕|×|طباعة)/.test(e.textContent.trim());
+    const lock = (n) => { if (!window.__ro || n.nodeType !== 1) return; n.querySelectorAll('button,input,select,textarea').forEach((e) => { if (keep(e)) return; if (e.tagName === 'BUTTON') e.style.display = 'none'; else e.disabled = true; }); if (n.matches && n.matches('button') && !keep(n)) n.style.display = 'none'; };
+    new MutationObserver((ms) => { ms.forEach((m) => m.addedNodes.forEach(lock)); const v = document.getElementById('vw'); if (v && window.__ro && !document.getElementById('rob')) { const b = document.createElement('div'); b.id = 'rob'; b.className = 'msg'; b.textContent = 'وضع المشاهدة فقط: مسموحلك تشوف القسم ده بس بدون تعديل.'; v.prepend(b); } if (!window.__ro) { const b = document.getElementById('rob'); if (b) b.remove(); } }).observe(document.body, { childList: true, subtree: true }); })();
+
   /* ---------- SHELL ---------- */
   async function shell() {
     const nav = TABS.filter((t) => allowed(t[2])); const cur = () => (location.hash.slice(1) || 'home');
     root.innerHTML = `<div class="lay"><aside class="sb" id="sb"><h3><img src="../assets/logo.svg" alt="">TOP ZERO</h3>${nav.map((t) => `<a data-t="${t[0]}" href="#${t[0]}"><i>${ICO[t[0]] || '•'}</i><span>${t[1]}</span></a>`).join('')}<hr style="border-color:#222"><a id="lo">تسجيل الخروج (${esc(me.email)} - ${ROLES[role]})</a></aside><div class="ov" id="ov"></div><main class="mn"><div class="mtop"><button class="mbtn" id="mb" aria-label="القائمة">☰</button><b id="mt">TOP ZERO</b></div><a class="bkh" id="bkh" href="#home" hidden>← الرئيسية</a><div id="vw"></div></main></div>`;
     const sbx = $('#sb'), ovx = $('#ov'); const setOpen = (o) => { sbx.classList.toggle('open', o); ovx.classList.toggle('on', o); }; $('#mb').onclick = () => setOpen(!sbx.classList.contains('open')); ovx.onclick = () => setOpen(false); sbx.addEventListener('click', (e) => { if (e.target.closest('a')) setOpen(false); });
     $('#lo').onclick = async () => { await sb.auth.signOut(); location.reload(); };
-    const go = async () => { const k = cur(); const t = nav.find((x) => x[0] === k) || nav[0]; $$('.sb a[data-t]').forEach((a) => a.classList.toggle('on', a.dataset.t === t[0])); $('#sb').classList.remove('open'); $('#ov').classList.remove('on'); $('#mt').textContent = t[1]; $('#bkh').hidden = t[0] === 'home'; window.scrollTo(0, 0); if (chan && t[0] !== 'chats') { sb.removeChannel(chan); chan = null; } const v = $('#vw'); v.innerHTML = '<p class="mut">جاري التحميل...</p>'; try { await V[t[0]](v); } catch (e) { fail(e); } };
+    const go = async () => { const k = cur(); const t = nav.find((x) => x[0] === k) || nav[0]; $$('.sb a[data-t]').forEach((a) => a.classList.toggle('on', a.dataset.t === t[0])); $('#sb').classList.remove('open'); $('#ov').classList.remove('on'); $('#mt').textContent = t[1]; $('#bkh').hidden = t[0] === 'home'; window.scrollTo(0, 0); if (chan && t[0] !== 'chats') { sb.removeChannel(chan); chan = null; } const v = $('#vw'); window.__ro = role !== 'owner' && t[2] && t[2] !== 'owner' && lvl(t[2]) === 'view'; v.innerHTML = '<p class="mut">جاري التحميل...</p>'; try { await V[t[0]](v); } catch (e) { fail(e); } };
     window.onhashchange = go; go(); startAlerts();
   }
   function loginView(msg2) {
@@ -434,7 +467,7 @@
   }
   async function boot() {
     const { data } = await sb.auth.getSession(); if (!data.session) return loginView();
-    me = data.session.user; const r = await sb.rpc('my_role'); role = r.data;
+    me = data.session.user; const r = await sb.rpc('my_role'); role = r.data; const pr = await sb.rpc('my_perms'); perms = pr.data || {};
     if (!role) { root.innerHTML = `<div class="login"><h2>ما عندكش صلاحية دخول</h2><p>الحساب: ${esc(me.email)}</p><p class="mut">لو ده أول مرة تجهز المتجر وما فيش مالك لسه، اضغط الزر لتصبح المالك. هيشتغل مرة واحدة فقط.</p><button class="btn block" id="co">أنا مالك المتجر</button> <button class="btn o block mt" id="lo2">خروج</button></div>`; $('#lo2').onclick = async () => { await sb.auth.signOut(); location.reload(); }; $('#co').onclick = async () => { const x = await sb.rpc('claim_owner'); if (x.error) return fail(x.error); location.reload(); }; return; }
     shell();
   }
