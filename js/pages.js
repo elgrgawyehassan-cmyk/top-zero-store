@@ -49,7 +49,7 @@
     const slug = TZ.qs('p'); const [p] = await TZ.products({ slug });
     if (!p) { $('#app').innerHTML = `<div class="wrap c sec"><p>${t('noProducts')}</p><a class="btn" href="shop.html">${t('shop')}</a></div>`; return; }
     const av = await TZ.availability([p.id]); const vs = p.product_variants.map((v) => ({ ...v, n: av[v.id] ?? 0 }));
-    const colors = [...new Set(vs.map((v) => v.color))], sizes = [...new Set(vs.map((v) => v.size))];
+    const colors = [...new Set(vs.map((v) => v.color))], SO = ['XS','S','M','L','XL','XXL','2XL','3XL','4XL'], sizes = [...new Set(vs.map((v) => v.size))].sort((x, y) => { const i = SO.indexOf(x), j = SO.indexOf(y); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j) || String(x).localeCompare(String(y), undefined, { numeric: true }); });
     let col = colors.length === 1 ? colors[0] : ((vs.find((v) => v.n > 0) || vs[0] || {}).color || null), siz = sizes.length === 1 ? sizes[0] : null, qty = 1;
     const cl = TZ.colorList(p), imgs = TZ.imgs(p), d = TZ.pct(p), name = TZ.L(p, 'name'), desc = TZ.L(p, 'desc'), feats = (TZ.L(p, 'features') || '').split('\n').filter(Boolean);
     seo(name, (desc || '').slice(0, 155), imgs[0]);
