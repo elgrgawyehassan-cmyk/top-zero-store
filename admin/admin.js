@@ -155,6 +155,10 @@
       $('#cx', m).onclick = m.close;
       if (p) $('#dl', m).onclick = async () => { if (!confirm('حذف المنتج نهائياً؟ (الأفضل أرشفته)')) return; const r = await sb.from('products').delete().eq('id', p.id); if (r.error) return fail(r.error); toast('تم الحذف'); m.close(); V.products(view); };
       $('#sv', m).onclick = async () => {
+        if (m.busy) return; const sb2 = $('#sv', m); m.busy = true; sb2.disabled = true; const oldTxt = sb2.textContent; sb2.textContent = 'جاري الحفظ...';
+        try { await save(); } finally { m.busy = false; sb2.disabled = false; sb2.textContent = oldTxt; }
+      };
+      const save = async () => {
         const v = readForm(F, m); if (!v.name_en) v.name_en = v.name_ar; if (!v.name_ar || v.price === null) return toast('اكتب اسم المنتج والسعر', true);
         if (v.old_price !== null && v.old_price !== undefined && v.old_price <= v.price) v.old_price = null;
         if (!v.sku) v.sku = (p && p.sku) || 'TZ-' + ((v.name_en || '').toLowerCase().replace(/[^a-z0-9]+/g, '').toUpperCase().slice(0, 6) || 'PRD') + '-' + Math.floor(1000 + Math.random() * 9000); v.badges = $$('[data-b]:checked', m).map((x) => x.dataset.b); if (!v.slug) v.slug = (p && p.slug) || (slugify(v.name_en) || 'p') + '-' + Math.random().toString(36).slice(2, 6);
@@ -162,10 +166,14 @@
         const id = r.data.id; const keep = imgs.filter((i) => i.id).map((i) => i.id);
         if (p) { const del = p.product_images.filter((i) => !keep.includes(i.id)).map((i) => i.id); if (del.length) await sb.from('product_images').delete().in('id', del); }
         for (let n = 0; n < imgs.length; n++) { const i = imgs[n], row = { product_id: id, url: i.url, is_main: !!i.is_main && !i.col, sort: n, color: i.col ? (i.col.color.trim() || null) : null }; if (i.id) await sb.from('product_images').update(row).eq('id', i.id); else await sb.from('product_images').insert(row); }
-        const wh = $('#wh', m).value; const kv = []; cols.forEach((c, i) => Object.entries(c.sizes).forEach(([sz, o]) => { if (o.on) kv.push({ id: o.id, color: c.color.trim() || '-', size: sz, hex: c.hex || HX[c.color.trim()] || null, price: c.price === undefined ? null : c.price, sku: o.sku || (v.sku + '-' + colorCode(c.color, i) + '-' + sz.toUpperCase().replace(/\s+/g, '').replace('FREESIZE', 'FREE')), q: o.q || 0, orig: o.orig || 0 }); }));
+        const wh = $('#wh', m).value; const nk = (x) => String(x || '').trim().replace(/\s+/g, ' ').toLowerCase(); { const seen = []; for (let ci = cols.length - 1; ci >= 0; ci--) { /* merge same-name colors (ignoring case/spaces) into the first one */ } const out = []; cols.forEach((c) => { const k = nk(c.color) || '-'; const f = out.find((o) => (nk(o.color) || '-') === k); if (!f) out.push(c); else { Object.entries(c.sizes).forEach(([sz, o]) => { if (!f.sizes[sz] || !f.sizes[sz].on) f.sizes[sz] = o; else if (o.on && o.id && !f.sizes[sz].id) f.sizes[sz].id = o.id; }); if (!f.hex && c.hex) f.hex = c.hex; if (f.price === undefined && c.price !== undefined) f.price = c.price; } }); cols.length = 0; out.forEach((c) => cols.push(c)); } const kv = []; cols.forEach((c, i) => Object.entries(c.sizes).forEach(([sz, o]) => { if (o.on) kv.push({ id: o.id, color: c.color.trim() || '-', size: sz, hex: c.hex || HX[c.color.trim()] || null, price: c.price === undefined ? null : c.price, sku: o.sku || (v.sku + '-' + colorCode(c.color, i) + '-' + sz.toUpperCase().replace(/\s+/g, '').replace('FREESIZE', 'FREE')), q: o.q || 0, orig: o.orig || 0 }); }));
         if (p) { const ids = kv.filter((x) => x.id).map((x) => x.id); const del = p.product_variants.filter((x) => !ids.includes(x.id)).map((x) => x.id); if (del.length) { const d = await sb.from('product_variants').delete().in('id', del); if (d.error) fail(d.error); } }
+        const have = await sb.from('product_variants').select('id,color,size').eq('product_id', id); const byKey = {}; (have.data || []).forEach((r) => { byKey[r.color + '\u0001' + r.size] = r.id; });
         for (const x of kv) { const row = { product_id: id, color: x.color.trim() || '-', size: x.size.trim() || '-', sku: x.sku || null, color_hex: x.hex || null, price: x.price };
-          if (x.id) { const u = await sb.from('product_variants').update(row).eq('id', x.id); if (u.error) fail(u.error); if (x.q !== x.orig) await rpc('adjust_stock', { p_variant: x.id, p_warehouse: wh, p_delta: x.q - x.orig, p_reason: 'adjust' }); } else { const ins = await sb.from('product_variants').insert(row).select().single(); if (ins.error) { fail(ins.error); continue; } if (x.q > 0) await rpc('adjust_stock', { p_variant: ins.data.id, p_warehouse: wh, p_delta: x.q, p_reason: 'purchase' }); } }
+          const key = row.color + '\u0001' + row.size, exId = x.id || byKey[key]; let vid = exId;
+          if (exId) { const u = await sb.from('product_variants').update(row).eq('id', exId); if (u.error) { fail(u.error); continue; } } else { const ins = await sb.from('product_variants').upsert(row, { onConflict: 'product_id,color,size' }).select().single(); if (ins.error) { fail(ins.error); continue; } vid = ins.data.id; }
+          let cur = x.orig; if (!x.id) { const st0 = await sb.from('stock').select('qty').eq('variant_id', vid).eq('warehouse_id', wh).maybeSingle(); cur = st0.data ? st0.data.qty : 0; }
+          if (x.q !== cur) await rpc('adjust_stock', { p_variant: vid, p_warehouse: wh, p_delta: x.q - cur, p_reason: x.id || exId ? 'adjust' : 'purchase' }); }
         toast('تم حفظ المنتج'); m.close(); V.products(view);
       };
     }
