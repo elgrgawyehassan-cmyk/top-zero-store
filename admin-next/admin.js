@@ -259,7 +259,7 @@
   };
   const SRC = { messenger: 'ماسنجر', whatsapp: 'واتساب', phone: 'اتصال هاتفي', other: 'أخرى' };
   const manualOrder = async (done, allRows) => {
-    const [pr, sh] = await Promise.all([sb.from('products').select('id,name_ar,price,status,product_variants(id,color,size)').eq('status', 'active').order('name_ar'), sb.from('shipping_rates').select('governorate,price').eq('active', true)]);
+    const [pr, sh] = await Promise.all([sb.from('products').select('id,name_ar,price,status,product_variants(id,color,size,price)').eq('status', 'active').order('name_ar'), sb.from('shipping_rates').select('governorate,price').eq('active', true)]);
     if (pr.error) return fail(pr.error); if (sh.error) return fail(sh.error);
     const prods = pr.data.filter((x) => x.product_variants.length), rates = Object.fromEntries(sh.data.map((x) => [x.governorate, +x.price]));
     const m = modal(`<h2>طلب جديد يدوي</h2>
@@ -281,20 +281,21 @@
     const items = $('#mi', m);
     const addRow = () => {
       const d = document.createElement('div'); d.className = 'mrow'; d.style.cssText = 'border:1px solid #ddd;border-radius:10px;padding:8px;margin-bottom:8px;display:grid;gap:6px';
-      d.innerHTML = `<select class="pp">${prods.map((x) => `<option value="${x.id}">${esc(x.name_ar)} - ${money(x.price)}</option>`).join('')}</select><div style="display:flex;gap:6px"><select class="pc"></select><select class="pz"></select><input class="pq" type="number" min="1" value="1" style="width:70px"></div><button type="button" class="btn sm o rm">حذف المنتج</button>`;
+      d.innerHTML = `<select class="pp">${prods.map((x) => `<option value="${x.id}">${esc(x.name_ar)} - ${money(x.price)}</option>`).join('')}</select><div style="display:flex;gap:6px"><select class="pc"></select><select class="pz"></select><input class="pq" type="number" min="1" value="1" style="width:70px"></div><label style="font-size:.85em">سعر القطعة (تقدر تعدله)<input class="pu" type="number" min="0" step="any" inputmode="decimal"></label><button type="button" class="btn sm o rm">حذف المنتج</button>`;
       items.appendChild(d); fill(d); d.querySelector('.rm').onclick = () => { d.remove(); calc(); };
     };
     const fill = (d) => { const pd = prods.find((x) => x.id === d.querySelector('.pp').value), cs = [...new Set(pd.product_variants.map((v) => v.color))]; d.querySelector('.pc').innerHTML = cs.map((c) => `<option>${esc(c)}</option>`).join(''); fillSz(d); };
-    const fillSz = (d) => { const pd = prods.find((x) => x.id === d.querySelector('.pp').value), c = d.querySelector('.pc').value; d.querySelector('.pz').innerHTML = pd.product_variants.filter((v) => v.color === c).map((v) => `<option value="${v.id}">${esc(v.size)}</option>`).join(''); calc(); };
-    const calc = () => { let sub = 0; $$('.mrow', m).forEach((d) => { const pd = prods.find((x) => x.id === d.querySelector('.pp').value); sub += pd.price * (+d.querySelector('.pq').value || 0); }); const sp = +$('#msh', m).value || 0, ds = +$('#md', m).value || 0; $('#mtot', m).innerHTML = `المنتجات: ${money(sub)} | الشحن: ${money(sp)} | الخصم: ${money(ds)} | <b>الإجمالي: ${money(sub - ds + sp)}</b>`; };
-    items.addEventListener('change', (e) => { const d = e.target.closest('.mrow'); if (!d) return; if (e.target.classList.contains('pp')) fill(d); else if (e.target.classList.contains('pc')) fillSz(d); else calc(); });
+    const fillSz = (d) => { const pd = prods.find((x) => x.id === d.querySelector('.pp').value), c = d.querySelector('.pc').value; d.querySelector('.pz').innerHTML = pd.product_variants.filter((v) => v.color === c).map((v) => `<option value="${v.id}">${esc(v.size)}</option>`).join(''); defPrice(d); };
+    const defPrice = (d) => { const pd = prods.find((x) => x.id === d.querySelector('.pp').value), v = pd.product_variants.find((x) => x.id === d.querySelector('.pz').value); d.querySelector('.pu').value = v && v.price !== null && v.price !== undefined ? +v.price : +pd.price; calc(); };
+    const calc = () => { let sub = 0; $$('.mrow', m).forEach((d) => { sub += (+d.querySelector('.pu').value || 0) * (+d.querySelector('.pq').value || 0); }); const sp = +$('#msh', m).value || 0, ds = +$('#md', m).value || 0; $('#mtot', m).innerHTML = `المنتجات: ${money(sub)} | الشحن: ${money(sp)} | الخصم: ${money(ds)} | <b>الإجمالي: ${money(sub - ds + sp)}</b>`; };
+    items.addEventListener('change', (e) => { const d = e.target.closest('.mrow'); if (!d) return; if (e.target.classList.contains('pp')) fill(d); else if (e.target.classList.contains('pc')) fillSz(d); else if (e.target.classList.contains('pz')) defPrice(d); else calc(); });
     items.addEventListener('input', calc); $('#mg', m).onchange = () => { $('#msh', m).value = rates[$('#mg', m).value] || 0; calc(); }; $('#msh', m).oninput = calc; $('#md', m).oninput = calc;
     $('#mp', m).oninput = () => { $('#mret', m).innerHTML = custBadge(allRows || [], $('#mp', m).value, 1); };
     m.addEventListener('click', (e) => { const b = e.target.closest('[data-cust]'); if (b) custModal(allRows || [], b.dataset.cust); });
     $('#madd', m).onclick = addRow; addRow();
     $('#mcx', m).onclick = m.close;
     $('#msv', m).onclick = async () => {
-      const its = $$('.mrow', m).map((d) => ({ variant_id: d.querySelector('.pz').value, qty: +d.querySelector('.pq').value }));
+      const its = $$('.mrow', m).map((d) => ({ variant_id: d.querySelector('.pz').value, qty: +d.querySelector('.pq').value, unit_price: +d.querySelector('.pu').value }));
       if (!its.length) return toast('أضف منتج واحد على الأقل', true);
       const r = await rpc('admin_create_order', { p: { name: $('#mn', m).value, phone: $('#mp', m).value, phone2: $('#mp2', m).value, shipping: +$('#msh', m).value || 0, status: $('#mst', m).value, paid: $('#mpd', m).checked, governorate: $('#mg', m).value, city: $('#mc', m).value, address: $('#ma', m).value, source: $('#ms', m).value, discount: +$('#md', m).value || 0, notes: $('#mt', m).value, items: its } });
       if (r && r.order_no) { toast('تم إنشاء الطلب #' + r.order_no); m.close(); done(); }
