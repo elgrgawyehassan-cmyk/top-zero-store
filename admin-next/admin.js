@@ -243,10 +243,10 @@
 
   /* ---------- ORDERS ---------- */
   const nph = (p) => String(p || '').replace(/\D/g, '').slice(-10);
-  const custOrders = (rows, ph) => { const k = nph(ph); return k.length >= 9 ? rows.filter((x) => nph(x.phone) === k) : []; };
+  const custOrders = (rows, ph) => { const k = nph(ph); return k.length >= 9 ? rows.filter((x) => nph(x.phone) === k || nph(x.phone2) === k) : []; };
   const custBadge = (rows, ph, min = 2) => { const n = custOrders(rows, ph).length; return n >= min ? `<button type="button" class="btn sm" data-cust="${esc(nph(ph))}" style="background:#b8f43c;color:#000;border-color:#b8f43c;margin-inline-start:6px">عميل عائد ×${n}</button>` : ''; };
   const custModal = (rows, k) => {
-    const os = rows.filter((x) => nph(x.phone) === k).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)); if (!os.length) return;
+    const os = rows.filter((x) => nph(x.phone) === k || nph(x.phone2) === k).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)); if (!os.length) return;
     const valid = os.filter((x) => !['cancelled', 'returned'].includes(x.status)), life = valid.reduce((a, b) => a + +b.total, 0);
     const addrs = [...new Set(os.map((x) => [x.governorate, x.city, x.address].filter(Boolean).join(' - ')))];
     const names = [...new Set(os.map((x) => x.customer_name))];
@@ -264,12 +264,16 @@
     const prods = pr.data.filter((x) => x.product_variants.length), rates = Object.fromEntries(sh.data.map((x) => [x.governorate, +x.price]));
     const m = modal(`<h2>طلب جديد يدوي</h2>
       <div class="fg"><label>اسم العميل</label><input id="mn"></div>
-      <div class="fg"><label>الهاتف</label><input id="mp" inputmode="tel" placeholder="01XXXXXXXXX"><span id="mret"></span></div>
-      <div class="fg"><label>المحافظة</label><select id="mg">${Object.keys(rates).map((g) => `<option>${esc(g)}</option>`).join('') || '<option value="">لا توجد محافظة شحن مفعلة</option>'}</select></div>
+      <div class="fg"><label>الهاتف (اختياري للتسجيل السريع)</label><input id="mp" inputmode="tel" placeholder="01XXXXXXXXX"><span id="mret"></span></div>
+      <div class="fg"><label>هاتف تاني (اختياري)</label><input id="mp2" inputmode="tel"></div>
+      <div class="fg"><label>المحافظة (اختياري)</label><select id="mg"><option value="">بدون محافظة</option>${Object.keys(rates).map((g) => `<option>${esc(g)}</option>`).join('')}</select></div>
       <div class="fg"><label>المدينة / المنطقة (اختياري)</label><input id="mc"></div>
-      <div class="fg"><label>العنوان</label><input id="ma"></div>
+      <div class="fg"><label>العنوان (اختياري)</label><input id="ma"></div>
       <div class="fg"><label>مصدر الطلب</label><select id="ms">${Object.entries(SRC).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
       <h3>المنتجات</h3><div id="mi"></div><p><button type="button" class="btn sm o" id="madd">+ إضافة منتج</button></p>
+      <div class="fg"><label>الشحن بالجنيه (بيتحسب من المحافظة وتقدر تعدله)</label><input id="msh" inputmode="decimal" value="0"></div>
+      <div class="fg"><label>حالة الطلب</label><select id="mst"><option value="pending">في انتظار التأكيد</option><option value="confirmed">تم التأكيد</option><option value="processing">قيد التجهيز</option><option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option></select></div>
+      <div class="fg"><label><input type="checkbox" id="mpd"> تم الدفع</label></div>
       <div class="fg"><label>خصم بالجنيه (اختياري)</label><input id="md" inputmode="decimal" value="0"></div>
       <div class="fg"><label>ملاحظات (اختياري)</label><input id="mt"></div>
       <p id="mtot" style="font-weight:700"></p>
@@ -282,9 +286,9 @@
     };
     const fill = (d) => { const pd = prods.find((x) => x.id === d.querySelector('.pp').value), cs = [...new Set(pd.product_variants.map((v) => v.color))]; d.querySelector('.pc').innerHTML = cs.map((c) => `<option>${esc(c)}</option>`).join(''); fillSz(d); };
     const fillSz = (d) => { const pd = prods.find((x) => x.id === d.querySelector('.pp').value), c = d.querySelector('.pc').value; d.querySelector('.pz').innerHTML = pd.product_variants.filter((v) => v.color === c).map((v) => `<option value="${v.id}">${esc(v.size)}</option>`).join(''); calc(); };
-    const calc = () => { let sub = 0; $$('.mrow', m).forEach((d) => { const pd = prods.find((x) => x.id === d.querySelector('.pp').value); sub += pd.price * (+d.querySelector('.pq').value || 0); }); const sp = rates[$('#mg', m).value] || 0, ds = +$('#md', m).value || 0; $('#mtot', m).innerHTML = `المنتجات: ${money(sub)} | الشحن: ${money(sp)} | الخصم: ${money(ds)} | <b>الإجمالي: ${money(sub - ds + sp)}</b>`; };
+    const calc = () => { let sub = 0; $$('.mrow', m).forEach((d) => { const pd = prods.find((x) => x.id === d.querySelector('.pp').value); sub += pd.price * (+d.querySelector('.pq').value || 0); }); const sp = +$('#msh', m).value || 0, ds = +$('#md', m).value || 0; $('#mtot', m).innerHTML = `المنتجات: ${money(sub)} | الشحن: ${money(sp)} | الخصم: ${money(ds)} | <b>الإجمالي: ${money(sub - ds + sp)}</b>`; };
     items.addEventListener('change', (e) => { const d = e.target.closest('.mrow'); if (!d) return; if (e.target.classList.contains('pp')) fill(d); else if (e.target.classList.contains('pc')) fillSz(d); else calc(); });
-    items.addEventListener('input', calc); $('#mg', m).onchange = calc; $('#md', m).oninput = calc;
+    items.addEventListener('input', calc); $('#mg', m).onchange = () => { $('#msh', m).value = rates[$('#mg', m).value] || 0; calc(); }; $('#msh', m).oninput = calc; $('#md', m).oninput = calc;
     $('#mp', m).oninput = () => { $('#mret', m).innerHTML = custBadge(allRows || [], $('#mp', m).value, 1); };
     m.addEventListener('click', (e) => { const b = e.target.closest('[data-cust]'); if (b) custModal(allRows || [], b.dataset.cust); });
     $('#madd', m).onclick = addRow; addRow();
@@ -292,7 +296,7 @@
     $('#msv', m).onclick = async () => {
       const its = $$('.mrow', m).map((d) => ({ variant_id: d.querySelector('.pz').value, qty: +d.querySelector('.pq').value }));
       if (!its.length) return toast('أضف منتج واحد على الأقل', true);
-      const r = await rpc('admin_create_order', { p: { name: $('#mn', m).value, phone: $('#mp', m).value, governorate: $('#mg', m).value, city: $('#mc', m).value, address: $('#ma', m).value, source: $('#ms', m).value, discount: +$('#md', m).value || 0, notes: $('#mt', m).value, items: its } });
+      const r = await rpc('admin_create_order', { p: { name: $('#mn', m).value, phone: $('#mp', m).value, phone2: $('#mp2', m).value, shipping: +$('#msh', m).value || 0, status: $('#mst', m).value, paid: $('#mpd', m).checked, governorate: $('#mg', m).value, city: $('#mc', m).value, address: $('#ma', m).value, source: $('#ms', m).value, discount: +$('#md', m).value || 0, notes: $('#mt', m).value, items: its } });
       if (r && r.order_no) { toast('تم إنشاء الطلب #' + r.order_no); m.close(); done(); }
     };
   };
@@ -301,13 +305,13 @@
     const rows = r.data.map((o) => ({ ...o, items_n: o.order_items.reduce((a, b) => a + b.qty, 0), no: String(o.order_no) }));
     view.innerHTML = `<div class="tt"><h1>الطلبات</h1>${lvl('orders') === 'edit' ? '<button class="btn" id="mno">+ طلب جديد يدوي</button>' : ''}</div><div class="pnl" id="tb"></div>`;
     if ($('#mno', view)) $('#mno', view).onclick = () => manualOrder(() => V.orders(view), rows);
-    dtable($('#tb'), { rows, searchKeys: ['no', 'customer_name', 'phone'], filters: [{ k: 'status', l: 'كل الحالات', opts: Object.entries(ST) }], onRow: open,
+    dtable($('#tb'), { rows, searchKeys: ['no', 'customer_name', 'phone', 'phone2'], filters: [{ k: 'status', l: 'كل الحالات', opts: Object.entries(ST) }], onRow: open,
       cols: [{ k: 'order_no', l: 'رقم' , f: (o) => '#' + o.order_no }, { k: 'x', l: 'سريع', f: (o) => `<span class="qa"><button class="btn sm" data-qwa="${o.id}" style="background:#25d366;border-color:#25d366" title="رسالة تأكيد واتساب">واتساب</button><a class="btn sm o" data-qin="1" target="_blank" href="../invoice-next.html?o=${o.id}&f=a4">فاتورة</a></span>` }, { k: 'created_at', l: 'التاريخ', f: (o) => dt(o.created_at) }, { k: 'customer_name', l: 'العميل', f: (o) => esc(o.customer_name) + custBadge(rows, o.phone) }, { k: 'phone', l: 'الهاتف' }, { k: 'governorate', l: 'المحافظة' }, { k: 'items_n', l: 'قطع' }, { k: 'total', l: 'الإجمالي', f: (o) => money(o.total) }, { k: 'status', l: 'الحالة', f: (o) => pill(ST, o.status) }] });
     view.addEventListener('click', (e) => { const c = e.target.closest('[data-cust]'); if (c) { e.stopPropagation(); custModal(rows, c.dataset.cust); } }, true);
     view.addEventListener('click', async (e) => { const b = e.target.closest('[data-qwa]'), a = e.target.closest('[data-qin]'); if (a) { e.stopPropagation(); return; } if (!b) return; e.stopPropagation(); const o = rows.find((x) => x.id === b.dataset.qwa); const tpl = (WA.templates || {}).order_confirm; if (!WA.enabled || !tpl || !tpl.on) return toast('رسالة التأكيد متوقفة من إعدادات واتساب', true); const text = waText(tpl, o); window.open(`https://wa.me/${waPhone(o.phone)}?text=${encodeURIComponent(text)}`, '_blank'); await sb.from('wa_log').insert({ order_id: o.id, phone: waPhone(o.phone), event: 'order_confirm', body: text, mode: 'manual', status: 'opened', actor: me.id }); }, true);
     async function open(o) {
       const h = await sb.from('order_status_log').select('*').eq('order_id', o.id).order('at');
-      const m = modal(`<h2>طلب #${o.order_no} ${pill(ST, o.status)}</h2><p><b>${esc(o.customer_name)}</b> - ${esc(o.phone)} ${custBadge(rows, o.phone)}${o.order_source && o.order_source !== 'web' ? ' <span class="pill">من ' + (SRC[o.order_source] || o.order_source) + ' (يدوي)</span>' : ''}<br>${esc(o.governorate)} - ${esc(o.city || '')} - ${esc(o.address)}<br><small class="mut">${esc(o.notes || '')}</small></p>
+      const m = modal(`<h2>طلب #${o.order_no} ${pill(ST, o.status)}</h2><p><b>${esc(o.customer_name)}</b> - ${esc(o.phone)}${o.phone2 ? ' / ' + esc(o.phone2) : ''} ${custBadge(rows, o.phone)}${o.is_paid ? ' <span class="pill">مدفوع</span>' : ''}${o.order_source && o.order_source !== 'web' ? ' <span class="pill">من ' + (SRC[o.order_source] || o.order_source) + ' (يدوي)</span>' : ''}<br>${esc(o.governorate)} - ${esc(o.city || '')} - ${esc(o.address)}<br><small class="mut">${esc(o.notes || '')}</small></p>
         ${tbl(['المنتج', 'اللون', 'المقاس', 'الكمية', 'السعر', 'الإجمالي'], o.order_items.map((i) => [i.name, i.color, i.size, i.qty, money(i.unit_price), money(i.unit_price * i.qty)]))}
         <p>المنتجات: ${money(o.subtotal)} | الخصم${o.coupon_code ? ' (' + esc(o.coupon_code) + ')' : ''}: ${money(o.discount)} | الشحن: ${money(o.shipping)} | <b>الإجمالي: ${money(o.total)}</b> | الدفع: عند الاستلام</p>
         <div class="toolbar"><select id="ns">${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`).join('')}</select><input id="nn" placeholder="ملاحظة (اختياري)"><button class="btn sm" id="us">تغيير الحالة</button></div>
