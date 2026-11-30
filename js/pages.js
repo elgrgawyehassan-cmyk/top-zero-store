@@ -77,11 +77,11 @@
     ${rel.length ? `<section class="sec"><h2>${t('related')}</h2><div class="grid">${rel.map(TZ.card).join('')}</div></section>` : ''}</div>
     <div class="sticky-buy"><b id="sb2">${TZ.money(p.price)}</b><button class="btn red" id="buy2" ${oos ? 'disabled' : ''}>${t('buyNow')}</button></div>`;
     const sel = () => vs.find((v) => v.color === (col ?? v.color) && v.size === (siz ?? v.size) && (col || colors.length === 1) && (siz || sizes.length === 1));
-    let curImgs = imgs; const curPrice = () => { const v = sel(), c = cl.find((x) => x.name === col); return v && v.price !== null && v.price !== undefined ? +v.price : c ? c.price : +p.price; };
+    let curImgs = imgs; const curOld = () => { const v = sel(), c = cl.find((x) => x.name === col); return v && v.old_price !== null && v.old_price !== undefined ? +v.old_price : c && c.old !== undefined && c.old !== null ? c.old : p.old_price; }; const curPrice = () => { const v = sel(), c = cl.find((x) => x.name === col); return v && v.price !== null && v.price !== undefined ? +v.price : c ? c.price : +p.price; };
     const setGal = (list) => { curImgs = list.length ? list : imgs; $('#mi').src = curImgs[0] || TZ.cfg('LOGO'); $('.thumbs').innerHTML = curImgs.map((u, i) => `<img src="${esc(u)}" class="${i ? '' : 'on'}" data-i="${i}">`).join(''); TZ.$$('.thumbs img').forEach((i) => (i.onclick = () => { $('#mi').src = i.src; TZ.$$('.thumbs img').forEach((x) => x.classList.toggle('on', x === i)); })); };
     const onCol = () => { const c = cl.find((x) => x.name === col); setGal(c ? c.imgs : []); };
     const refresh = () => {
-      const pc = curPrice(), dd = p.old_price && p.old_price > pc ? Math.round((1 - pc / p.old_price) * 100) : 0; $('#prr').innerHTML = `<b>${TZ.money(pc)}</b>${dd ? `<s>${TZ.money(p.old_price)}</s><span class="pill st-cancelled">-${dd}%</span>` : ''}`; $('#sb2').textContent = TZ.money(pc); if ($('#cn')) $('#cn').textContent = col && col !== '-' ? col : '';
+      const pc = curPrice(), po = curOld(), dd = po && po > pc ? Math.round((1 - pc / po) * 100) : 0; $('#prr').innerHTML = `<b>${TZ.money(pc)}</b>${dd ? `<s>${TZ.money(po)}</s><span class="pill st-cancelled">-${dd}%</span>` : ''}`; $('#sb2').textContent = TZ.money(pc); if ($('#cn')) $('#cn').textContent = col && col !== '-' ? col : '';
       TZ.$$('#os button').forEach((b) => { b.hidden = !!col && !vs.some((v) => v.color === col && v.size === b.dataset.s); b.classList.toggle('oos', !b.hidden && !vs.some((v) => v.size === b.dataset.s && v.n > 0 && (!col || v.color === col))); });
       $('#qn').textContent = qty;
       TZ.$$('#oc button').forEach((b) => { b.classList.toggle('on', b.dataset.c === col); b.disabled = !vs.some((v) => v.color === b.dataset.c && v.n > 0 && (!siz || v.size === siz)); });
