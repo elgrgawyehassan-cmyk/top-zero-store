@@ -1,0 +1,346 @@
+/* TOP ZERO admin panel. Every action goes through Supabase with the logged-in admin's session;
+   permissions are enforced by Row Level Security and RPC functions in the database, not by hiding buttons. */
+(function () {
+  const C = window.TZ_CONFIG || {}, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const root = $('#root');
+  if (!window.supabase || !C.SUPABASE_URL || !C.SUPABASE_ANON_KEY) { root.innerHTML = '<div class="login"><h2>لوحة التحكم غير متصلة</h2><p>املأ SUPABASE_URL و SUPABASE_ANON_KEY في js/config.js (راجع SETUP.md).</p></div>'; return; }
+  const sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
+  const money = (n) => Number(n || 0).toLocaleString('ar-EG', { maximumFractionDigits: 2 }) + ' ج.م';
+  const dt = (d) => (d ? new Date(d).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' }) : '');
+  const toast = (m, err) => { const d = document.createElement('div'); d.textContent = m; if (err) d.className = 'e'; $('#toast').appendChild(d); setTimeout(() => d.remove(), err ? 6000 : 2800); };
+  const ERRS = { forbidden: 'ليس لديك صلاحية لهذا الإجراء', negative_stock: 'الكمية غير كافية', user_not_found: 'المستخدم غير موجود: لازم يسجل حساب الأول', owner_already_exists: 'يوجد مالك بالفعل' };
+  const fail = (e) => { const m = String((e && e.message) || e); const k = Object.keys(ERRS).find((x) => m.includes(x)); toast(k ? ERRS[k] : m, true); return null; };
+  const rpc = async (n, a) => { const { data, error } = await sb.rpc(n, a); if (error) return fail(error) && null; return data === null || data === undefined ? true : data; };
+  const ST = { pending: 'في انتظار التأكيد', confirmed: 'تم التأكيد', processing: 'قيد التجهيز', shipped: 'تم الشحن', delivered: 'تم التسليم', cancelled: 'ملغي', returned: 'مرتجع' };
+  const PST = { draft: 'مسودة', active: 'منشور', out_of_stock: 'نفد المخزون', hidden: 'مخفي', archived: 'مؤرشف' };
+  const ROLES = { owner: 'مالك', manager: 'مدير', inventory: 'مخزون', orders: 'طلبات', content: 'محتوى' };
+  const slugify = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item';
+  let me = null, role = null;
+
+  /* ---------- helpers: modal, form, data table ---------- */
+  function modal(html, wide) { const m = document.createElement('div'); m.className = 'mdl'; m.innerHTML = '<div>' + html + '</div>'; m.addEventListener('mousedown', (e) => { if (e.target === m) m.remove(); }); document.body.appendChild(m); m.close = () => m.remove(); return m; }
+  function formHTML(fields, v) {
+    return '<div class="fg">' + fields.map((f) => {
+      const val = v && v[f.k] !== undefined && v[f.k] !== null ? v[f.k] : (f.def ?? ''); const id = 'f_' + f.k, w = f.w ? ' class="w"' : '';
+      if (f.t === 'checkbox') return `<label class="ck"><input type="checkbox" id="${id}" ${val === true || val === 'true' ? 'checked' : ''}> ${esc(f.l)}</label>`;
+      if (f.t === 'textarea') return `<label${f.w === false ? '' : ' class="w"'}>${esc(f.l)}<textarea id="${id}">${esc(val)}</textarea></label>`;
+      if (f.t === 'select') return `<label${w}>${esc(f.l)}<select id="${id}">${f.o.map((o) => { const [a, b] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(a)}" ${String(a) === String(val) ? 'selected' : ''}>${esc(b)}</option>`; }).join('')}</select></label>`;
+      if (f.t === 'multi') return `<label class="w">${esc(f.l)}<select id="${id}" multiple size="5">${f.o.map(([a, b]) => `<option value="${esc(a)}" ${(val || []).includes(a) ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>`;
+      if (f.t === 'datetime') return `<label${w}>${esc(f.l)}<input type="datetime-local" id="${id}" value="${val ? new Date(new Date(val) - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : ''}"></label>`;
+      return `<label${w}>${esc(f.l)}<input id="${id}" type="${f.t || 'text'}" ${f.step ? `step="${f.step}"` : ''} value="${esc(val)}" ${f.ro ? 'disabled' : ''}></label>`;
+    }).join('') + '</div>';
+  }
+  function readForm(fields, root2) {
+    const o = {}; fields.forEach((f) => { const e = $('#f_' + f.k, root2); if (!e || e.disabled) return;
+      if (f.t === 'checkbox') o[f.k] = e.checked; else if (f.t === 'multi') o[f.k] = [...e.selectedOptions].map((x) => x.value);
+      else if (f.t === 'number') o[f.k] = e.value === '' ? null : Number(e.value); else if (f.t === 'datetime') o[f.k] = e.value ? new Date(e.value).toISOString() : null;
+      else o[f.k] = e.value === '' && f.nullable ? null : e.value; }); return o;
+  }
+  function dtable(el, o) { // o: cols[{k,l,f(row),s}], rows, per, searchKeys, filters[{k,l,opts}], onRow
+    let q = '', sk = null, sd = 1, pg = 0, flt = {}; const per = o.per || 20;
+    const draw = () => {
+      let r = o.rows.filter((x) => (!q || (o.searchKeys || o.cols.map((c) => c.k)).some((k) => String(x[k] ?? '').toLowerCase().includes(q))) && Object.entries(flt).every(([k, v]) => !v || String(x[k]) === v));
+      if (sk) r = r.slice().sort((a, b) => (a[sk] > b[sk] ? 1 : a[sk] < b[sk] ? -1 : 0) * sd);
+      const pages = Math.max(1, Math.ceil(r.length / per)); pg = Math.min(pg, pages - 1);
+      el.innerHTML = `<div class="toolbar"><input placeholder="بحث..." value="${esc(q)}" id="dq">${(o.filters || []).map((f) => `<select data-fk="${f.k}"><option value="">${esc(f.l)}</option>${f.opts.map(([a, b]) => `<option value="${esc(a)}" ${flt[f.k] === a ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`).join('')}<span class="mut">${r.length} نتيجة</span></div><div style="overflow:auto"><table class="tbl"><tr>${o.cols.map((c) => `<th ${c.s === false ? '' : `data-s="${c.k}" style="cursor:pointer"`}>${esc(c.l)}${sk === c.k ? (sd > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr>${r.slice(pg * per, pg * per + per).map((x, i) => `<tr data-i="${o.rows.indexOf(x)}" style="${o.onRow ? 'cursor:pointer' : ''}">${o.cols.map((c) => `<td>${c.f ? c.f(x) : esc(x[c.k])}</td>`).join('')}</tr>`).join('')}</table></div><div class="toolbar mt"><button class="btn sm o" id="pp" ${pg ? '' : 'disabled'}>السابق</button><span>${pg + 1} / ${pages}</span><button class="btn sm o" id="pn" ${pg < pages - 1 ? '' : 'disabled'}>التالي</button></div>`;
+      const inp = $('#dq', el); inp.oninput = (e) => { q = e.target.value.toLowerCase(); pg = 0; const p = e.target.selectionStart; draw(); const n = $('#dq', el); n.focus(); n.setSelectionRange(p, p); };
+      $$('[data-fk]', el).forEach((s) => (s.onchange = () => { flt[s.dataset.fk] = s.value; pg = 0; draw(); }));
+      $$('[data-s]', el).forEach((h) => (h.onclick = () => { sd = sk === h.dataset.s ? -sd : 1; sk = h.dataset.s; draw(); }));
+      $('#pp', el).onclick = () => { pg--; draw(); }; $('#pn', el).onclick = () => { pg++; draw(); };
+      if (o.onRow) $$('tr[data-i]', el).forEach((tr) => (tr.onclick = (e) => { if (!e.target.closest('button,a,select,input')) o.onRow(o.rows[+tr.dataset.i]); }));
+      if (o.after) o.after(el);
+    }; draw();
+  }
+  const pill = (map, k) => `<span class="pill st-${k}">${esc(map[k] || k)}</span>`;
+
+  /* ---------- generic CRUD for simple tables ---------- */
+  async function crud(view, cfg) {
+    const { data, error } = await sb.from(cfg.table).select(cfg.select || '*').order(cfg.order || 'created_at', { ascending: cfg.asc ?? false }); if (error) return fail(error);
+    const rows = data || [];
+    view.innerHTML = `<div class="tt"><h1>${cfg.title}</h1>${cfg.noAdd ? '' : '<button class="btn" id="add">+ إضافة</button>'}</div><div class="pnl" id="tb"></div>`;
+    const edit = (row) => {
+      const m = modal(`<h2>${row ? 'تعديل' : 'إضافة'} - ${cfg.title}</h2>${formHTML(cfg.fields, cfg.prep && row ? cfg.prep(row) : (row || cfg.defaults || {}))}<p style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="sv">حفظ</button>${row && !cfg.noDelete ? '<button class="btn o" id="dl">حذف</button>' : ''}<button class="btn o" id="cx">إغلاق</button></p>`);
+      $('#cx', m).onclick = m.close;
+      $('#sv', m).onclick = async () => { let v = readForm(cfg.fields, m); if (cfg.beforeSave) v = cfg.beforeSave(v, row); const r = row ? await sb.from(cfg.table).update(v).eq(cfg.pk || 'id', row[cfg.pk || 'id']) : await sb.from(cfg.table).insert(v); if (r.error) return fail(r.error); toast('تم الحفظ'); m.close(); crud(view, cfg); };
+      if (row && !cfg.noDelete) $('#dl', m).onclick = async () => { if (!confirm('تأكيد الحذف؟')) return; const r = await sb.from(cfg.table).delete().eq(cfg.pk || 'id', row[cfg.pk || 'id']); if (r.error) return fail(r.error); toast('تم الحذف'); m.close(); crud(view, cfg); };
+    };
+    dtable($('#tb'), { cols: cfg.cols, rows, onRow: edit, filters: cfg.filters, searchKeys: cfg.searchKeys });
+    if (!cfg.noAdd) $('#add').onclick = () => edit(null);
+  }
+
+  /* ---------- TABS ---------- */
+  const TABS = [
+    ['dashboard', 'لوحة الإحصائيات', null], ['orders', 'الطلبات', ['manager', 'orders']], ['products', 'المنتجات', ['manager', 'content']], ['categories', 'التصنيفات', ['manager', 'content']],
+    ['inventory', 'المخزون', ['manager', 'inventory']], ['warehouses', 'المخازن والفروع', ['manager']], ['customers', 'العملاء', ['manager', 'orders']], ['coupons', 'الكوبونات والعروض', ['manager']],
+    ['shipping', 'الشحن', ['manager']], ['reviews', 'التقييمات', ['manager', 'content']], ['homepage', 'محتوى الصفحة الرئيسية', ['manager', 'content']], ['chats', 'خدمة العملاء والمحادثات', ['manager', 'orders', 'content']],
+    ['assistant', 'مساعد الإدارة الذكي', null], ['whatsapp', 'إعدادات واتساب', ['manager', 'orders']], ['reports', 'التقارير', ['manager']], ['settings', 'إعدادات المتجر', ['manager', 'content']],
+    ['users', 'المستخدمون والصلاحيات', ['owner']], ['audit', 'سجل العمليات', ['manager']]
+  ];
+  const allowed = (r) => !r || role === 'owner' || r.includes(role);
+  const V = {};
+
+  V.dashboard = async (view) => {
+    const s = await rpc('stats_summary', { p_days: 30 }); if (!s || s === true) { view.innerHTML = '<div class="pnl">لا توجد صلاحية لعرض الإحصائيات.</div>'; return; }
+    const conv = s.funnel && s.funnel.ViewContent ? ((s.orders / s.funnel.ViewContent) * 100).toFixed(1) + '%' : 'غير متاح بعد';
+    const card = (l, v) => `<div class="cd"><small>${l}</small><b>${v}</b></div>`;
+    view.innerHTML = `<div class="tt"><h1>لوحة الإحصائيات (آخر 30 يوم)</h1></div><div class="cards">${card('إجمالي المبيعات', money(s.sales))}${card('عدد الطلبات', s.orders)}${card('طلبات جديدة (في الانتظار)', s.pending)}${card('طلبات مكتملة', s.delivered)}${card('طلبات ملغاة/مرتجعة', s.cancelled)}${card('عدد العملاء', s.customers)}${card('معدل التحويل', conv)}</div>
+    <div class="pnl"><h3>المنتجات الأكثر مبيعاً</h3>${tbl(['المنتج', 'الكمية', 'الإيراد'], s.top_products.map((x) => [x.name, x.qty, money(x.revenue)]))}</div>
+    <div class="pnl"><h3>مخزون منخفض</h3>${tbl(['المنتج', 'اللون', 'المقاس', 'المتاح'], s.low_stock.map((x) => [x.name_ar, x.color, x.size, x.available]))}</div>`;
+  };
+  const tbl = (h, rows) => rows.length ? `<table class="tbl"><tr>${h.map((x) => `<th>${x}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>` : '<p class="mut">لا توجد بيانات</p>';
+
+  /* ---------- PRODUCTS ---------- */
+  V.products = async (view) => {
+    const [pr, cats, whs] = await Promise.all([sb.from('products').select('*, product_images(*), product_variants(*)').order('created_at', { ascending: false }), sb.from('categories').select('id,name_ar,parent_id').order('sort'), sb.from('warehouses').select('id,name').eq('active', true)]);
+    if (pr.error) return fail(pr.error); const rows = pr.data.map((p) => ({ ...p, cat: (cats.data.find((c) => c.id === p.category_id) || {}).name_ar || '', img: (p.product_images.find((i) => i.is_main) || p.product_images[0] || {}).url }));
+    view.innerHTML = `<div class="tt"><h1>المنتجات</h1><button class="btn" id="add">+ منتج جديد</button></div><div class="pnl" id="tb"></div>`;
+    dtable($('#tb'), { rows, searchKeys: ['name_ar', 'name_en', 'sku', 'cat'], filters: [{ k: 'status', l: 'كل الحالات', opts: Object.entries(PST) }], onRow: (p) => edit(p),
+      cols: [{ k: 'img', l: '', s: false, f: (p) => (p.img ? `<img src="${esc(p.img)}" style="width:44px;height:54px;object-fit:cover;border-radius:6px">` : '') }, { k: 'name_ar', l: 'الاسم' }, { k: 'sku', l: 'SKU' }, { k: 'cat', l: 'التصنيف' }, { k: 'price', l: 'السعر', f: (p) => money(p.price) }, { k: 'status', l: 'الحالة', f: (p) => pill(PST, p.status) }, { k: 'sold_count', l: 'مبيعات' }] });
+    $('#add').onclick = () => edit(null);
+    function edit(p) {
+      const F = [{ k: 'name_ar', l: 'الاسم بالعربية' }, { k: 'name_en', l: 'الاسم بالإنجليزية' }, { k: 'desc_ar', l: 'الوصف بالعربية', t: 'textarea' }, { k: 'desc_en', l: 'الوصف بالإنجليزية', t: 'textarea' }, { k: 'features_ar', l: 'المميزات بالعربية (سطر لكل ميزة)', t: 'textarea' }, { k: 'features_en', l: 'المميزات بالإنجليزية (سطر لكل ميزة)', t: 'textarea' },
+        { k: 'category_id', l: 'التصنيف / التصنيف الفرعي', t: 'select', o: [['', '-']].concat(cats.data.map((c) => [c.id, (c.parent_id ? '— ' : '') + c.name_ar])), nullable: true }, { k: 'sku', l: 'SKU', nullable: true }, { k: 'price', l: 'السعر الحالي', t: 'number', step: '0.01' }, { k: 'old_price', l: 'السعر القديم (قبل الخصم)', t: 'number', step: '0.01' }, { k: 'status', l: 'الحالة', t: 'select', o: Object.entries(PST), def: 'draft' }, { k: 'featured', l: 'منتج مميز', t: 'checkbox' }, { k: 'slug', l: 'الرابط (slug)', nullable: true }];
+      const badges = ['new', 'sale', 'best_seller']; let imgs = (p ? p.product_images : []).slice().sort((a, b) => a.sort - b.sort), vars = (p ? p.product_variants : []).map((v) => ({ ...v })), newImgs = [];
+      const m = modal(`<h2>${p ? 'تعديل منتج' : 'منتج جديد'}</h2>${formHTML(F, p || {})}<p><b>الشارات:</b> ${badges.map((b) => `<label style="margin-inline-end:12px"><input type="checkbox" data-b="${b}" ${p && p.badges.includes(b) ? 'checked' : ''}> ${{ new: 'جديد', sale: 'خصم', best_seller: 'الأكثر مبيعاً' }[b]}</label>`).join('')}</p>
+        <h3>الصور</h3><div class="imgs" id="im"></div><input type="file" accept="image/*" multiple id="up"><h3>الألوان والمقاسات والمخزون</h3><p class="mut">كل تركيبة لون + مقاس لها مخزون مستقل. الكمية المبدئية تُسجل في المخزن المختار.</p>
+        <div class="toolbar"><label>المخزن: <select id="wh">${whs.data.map((w) => `<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select></label></div><div id="vr"></div><button class="btn sm o" id="av">+ لون/مقاس</button>
+        ${p && p.slug ? `<p class="mut">رابط صفحة الإعلان: <code>landing.html?p=${esc(p.slug)}</code></p>` : ''}
+        <p style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="sv">حفظ</button>${p ? '<button class="btn o" id="dl">حذف</button>' : ''}<button class="btn o" id="cx">إغلاق</button></p>`);
+      const drawI = () => { $('#im', m).innerHTML = imgs.map((i, n) => `<div class="${i.is_main ? 'm' : ''}"><img src="${esc(i.url)}"><br><button class="btn sm o" data-mk="${n}">رئيسية</button><button class="btn sm o" data-up="${n}">↑</button><button class="btn sm o" data-rm="${n}">✕</button></div>`).join('');
+        $$('[data-mk]', m).forEach((b) => (b.onclick = () => { imgs.forEach((i, n) => (i.is_main = n === +b.dataset.mk)); drawI(); })); $$('[data-up]', m).forEach((b) => (b.onclick = () => { const n = +b.dataset.up; if (n) { [imgs[n - 1], imgs[n]] = [imgs[n], imgs[n - 1]]; drawI(); } })); $$('[data-rm]', m).forEach((b) => (b.onclick = () => { imgs.splice(+b.dataset.rm, 1); drawI(); })); };
+      const drawV = () => { $('#vr', m).innerHTML = `<table class="tbl"><tr><th>اللون</th><th>المقاس</th><th>SKU</th>${'<th>كمية مبدئية</th>'}<th></th></tr>${vars.map((v, n) => `<tr><td><input data-vc="${n}" value="${esc(v.color)}" style="width:100px"></td><td><input data-vs="${n}" value="${esc(v.size)}" style="width:70px"></td><td><input data-vk="${n}" value="${esc(v.sku || '')}" style="width:100px"></td><td>${v.id ? '<small class="mut">من تبويب المخزون</small>' : `<input type="number" min="0" data-vq="${n}" value="${v.q || 0}" style="width:80px">`}</td><td><button class="btn sm o" data-vd="${n}">✕</button></td></tr>`).join('')}</table>`;
+        const sync = () => { $$('[data-vc]', m).forEach((e) => (vars[+e.dataset.vc].color = e.value)); $$('[data-vs]', m).forEach((e) => (vars[+e.dataset.vs].size = e.value)); $$('[data-vk]', m).forEach((e) => (vars[+e.dataset.vk].sku = e.value)); $$('[data-vq]', m).forEach((e) => (vars[+e.dataset.vq].q = +e.value)); }; drawV.sync = sync;
+        $$('[data-vd]', m).forEach((b) => (b.onclick = () => { sync(); vars.splice(+b.dataset.vd, 1); drawV(); })); };
+      drawI(); drawV();
+      $('#av', m).onclick = () => { drawV.sync(); vars.push({ color: '', size: '', q: 0 }); drawV(); };
+      $('#up', m).onchange = async (e) => { for (const f of e.target.files) { const path = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${f.name.replace(/[^a-z0-9._-]/gi, '_')}`; const r = await sb.storage.from('products').upload(path, f, { contentType: f.type }); if (r.error) { fail(r.error); continue; } const url = sb.storage.from('products').getPublicUrl(path).data.publicUrl; imgs.push({ url, is_main: !imgs.length, sort: imgs.length }); } drawI(); };
+      $('#cx', m).onclick = m.close;
+      if (p) $('#dl', m).onclick = async () => { if (!confirm('حذف المنتج نهائياً؟ (الأفضل أرشفته)')) return; const r = await sb.from('products').delete().eq('id', p.id); if (r.error) return fail(r.error); toast('تم الحذف'); m.close(); V.products(view); };
+      $('#sv', m).onclick = async () => {
+        drawV.sync(); const v = readForm(F, m); if (!v.name_ar || !v.name_en || v.price === null) return toast('الاسم بالعربية والإنجليزية والسعر مطلوبين', true);
+        if (v.old_price !== null && v.old_price !== undefined && v.old_price <= v.price) v.old_price = null;
+        v.badges = $$('[data-b]:checked', m).map((x) => x.dataset.b); if (!v.slug) v.slug = (p && p.slug) || slugify(v.name_en) + '-' + Math.random().toString(36).slice(2, 6);
+        const r = p ? await sb.from('products').update(v).eq('id', p.id).select().single() : await sb.from('products').insert(v).select().single(); if (r.error) return fail(r.error);
+        const id = r.data.id; const keep = imgs.filter((i) => i.id).map((i) => i.id);
+        if (p) { const del = p.product_images.filter((i) => !keep.includes(i.id)).map((i) => i.id); if (del.length) await sb.from('product_images').delete().in('id', del); }
+        for (let n = 0; n < imgs.length; n++) { const i = imgs[n], row = { product_id: id, url: i.url, is_main: !!i.is_main, sort: n }; if (i.id) await sb.from('product_images').update(row).eq('id', i.id); else await sb.from('product_images').insert(row); }
+        const wh = $('#wh', m).value; const kv = vars.filter((x) => x.color.trim() || x.size.trim());
+        if (p) { const ids = kv.filter((x) => x.id).map((x) => x.id); const del = p.product_variants.filter((x) => !ids.includes(x.id)).map((x) => x.id); if (del.length) { const d = await sb.from('product_variants').delete().in('id', del); if (d.error) fail(d.error); } }
+        for (const x of kv) { const row = { product_id: id, color: x.color.trim() || '-', size: x.size.trim() || '-', sku: x.sku || null };
+          if (x.id) { await sb.from('product_variants').update(row).eq('id', x.id); } else { const ins = await sb.from('product_variants').insert(row).select().single(); if (ins.error) { fail(ins.error); continue; } if (x.q > 0) await rpc('adjust_stock', { p_variant: ins.data.id, p_warehouse: wh, p_delta: x.q, p_reason: 'purchase' }); } }
+        toast('تم حفظ المنتج'); m.close(); V.products(view);
+      };
+    }
+  };
+
+  V.categories = async (view) => {
+    const { data } = await sb.from('categories').select('id,name_ar').is('parent_id', null);
+    return crud(view, { title: 'التصنيفات', table: 'categories', order: 'sort', asc: true, defaults: { active: true, sort: 0 },
+      fields: [{ k: 'name_ar', l: 'الاسم بالعربية' }, { k: 'name_en', l: 'الاسم بالإنجليزية' }, { k: 'slug', l: 'الرابط (slug بالإنجليزية)' }, { k: 'parent_id', l: 'التصنيف الأب (فارغ = تصنيف رئيسي)', t: 'select', o: [['', '-']].concat((data || []).map((c) => [c.id, c.name_ar])), nullable: true }, { k: 'sort', l: 'الترتيب', t: 'number' }, { k: 'active', l: 'مفعّل', t: 'checkbox' }],
+      cols: [{ k: 'name_ar', l: 'الاسم' }, { k: 'name_en', l: 'English' }, { k: 'slug', l: 'slug' }, { k: 'sort', l: 'ترتيب' }, { k: 'active', l: 'مفعّل', f: (r) => (r.active ? '✓' : '✗') }] });
+  };
+
+  V.warehouses = (view) => crud(view, { title: 'المخازن والفروع', table: 'warehouses', order: 'priority', defaults: { active: true, priority: 0 }, noDelete: false,
+    fields: [{ k: 'name', l: 'الاسم' }, { k: 'address', l: 'العنوان' }, { k: 'priority', l: 'أولوية الخصم (الأعلى يُخصم منه أولاً)', t: 'number' }, { k: 'active', l: 'مفعّل', t: 'checkbox' }],
+    cols: [{ k: 'name', l: 'الاسم' }, { k: 'address', l: 'العنوان' }, { k: 'priority', l: 'أولوية' }, { k: 'active', l: 'مفعّل', f: (r) => (r.active ? '✓' : '✗') }] });
+
+  V.shipping = (view) => crud(view, { title: 'الشحن (سعر كل محافظة)', table: 'shipping_rates', pk: 'governorate', order: 'governorate', asc: true, noAdd: true, noDelete: true,
+    fields: [{ k: 'governorate', l: 'المحافظة', ro: true }, { k: 'price', l: 'سعر الشحن', t: 'number', step: '0.01' }, { k: 'eta_text', l: 'نص مدة التوصيل (يظهر للعميل، اتركه فارغاً لو غير محدد)', nullable: true }, { k: 'active', l: 'الشحن متاح لهذه المحافظة', t: 'checkbox' }],
+    cols: [{ k: 'governorate', l: 'المحافظة' }, { k: 'price', l: 'السعر', f: (r) => money(r.price) }, { k: 'eta_text', l: 'المدة' }, { k: 'active', l: 'متاح', f: (r) => (r.active ? '✓' : '✗ (غير مفعل)') }] });
+
+  V.coupons = async (view) => {
+    const [c, p, cu] = await Promise.all([sb.from('categories').select('id,name_ar'), sb.from('products').select('id,name_ar'), sb.from('profiles').select('id,full_name,phone')]);
+    const status = (r) => !r.active ? 'معطّل (Disabled)' : (r.ends_at && new Date(r.ends_at) < new Date()) || (r.max_uses && r.used_count >= r.max_uses) ? 'منتهي (Expired)' : r.starts_at && new Date(r.starts_at) > new Date() ? 'مجدول' : 'فعّال (Active)';
+    const F = [{ k: 'code', l: 'الكود' }, { k: 'type', l: 'النوع', t: 'select', o: [['percentage', 'نسبة مئوية'], ['fixed', 'مبلغ ثابت'], ['bxgy', 'اشتري X واحصل على Y مجاناً'], ['free_shipping', 'شحن مجاني']] }, { k: 'value', l: 'القيمة (% أو مبلغ)', t: 'number', step: '0.01' }, { k: 'buy_qty', l: 'اشتري (X)', t: 'number' }, { k: 'get_qty', l: 'مجاناً (Y)', t: 'number' }, { k: 'min_order', l: 'حد أدنى للطلب', t: 'number', step: '0.01' }, { k: 'max_discount', l: 'أقصى قيمة خصم', t: 'number', step: '0.01' }, { k: 'max_uses', l: 'أقصى عدد استخدامات (فارغ = بلا حد)', t: 'number' }, { k: 'per_customer', l: 'مرات الاستخدام لكل عميل', t: 'number' }, { k: 'scope', l: 'ينطبق على', t: 'select', o: [['all', 'كل المنتجات'], ['category', 'تصنيفات محددة'], ['product', 'منتجات محددة']] }, { k: 'scope_cats', l: 'التصنيفات (لو اخترت تصنيفات)', t: 'multi', o: (c.data || []).map((x) => [x.id, x.name_ar]) }, { k: 'scope_prods', l: 'المنتجات (لو اخترت منتجات)', t: 'multi', o: (p.data || []).map((x) => [x.id, x.name_ar]) }, { k: 'customer_ids', l: 'عملاء محددين (فارغ = الكل)', t: 'multi', o: (cu.data || []).map((x) => [x.id, ((x.full_name || '') + ' ' + (x.phone || '')).trim() || x.id]) }, { k: 'starts_at', l: 'يبدأ', t: 'datetime' }, { k: 'ends_at', l: 'ينتهي', t: 'datetime' }, { k: 'active', l: 'مفعّل', t: 'checkbox' }, { k: 'note', l: 'ملاحظة', nullable: true }];
+    return crud(view, { title: 'الكوبونات والعروض', table: 'coupons', fields: F, defaults: { active: true, type: 'percentage', min_order: 0, buy_qty: 2, get_qty: 1, scope: 'all', value: 0 },
+      prep: (r) => ({ ...r, scope_cats: r.scope === 'category' ? r.scope_ids : [], scope_prods: r.scope === 'product' ? r.scope_ids : [] }),
+      beforeSave: (v) => { v.scope_ids = v.scope === 'category' ? v.scope_cats : v.scope === 'product' ? v.scope_prods : []; delete v.scope_cats; delete v.scope_prods; v.code = String(v.code).trim().toUpperCase(); return v; },
+      cols: [{ k: 'code', l: 'الكود' }, { k: 'type', l: 'النوع', f: (r) => ({ percentage: r.value + '%', fixed: money(r.value), bxgy: `اشتري ${r.buy_qty} واحصل على ${r.get_qty} مجاناً`, free_shipping: 'شحن مجاني' }[r.type]) }, { k: 'used_count', l: 'الاستخدام', f: (r) => r.used_count + (r.max_uses ? ' / ' + r.max_uses : '') }, { k: 'ends_at', l: 'ينتهي', f: (r) => dt(r.ends_at) }, { k: 'active', l: 'الحالة', s: false, f: (r) => `<span class="pill">${status(r)}</span>` }] });
+  };
+
+  /* ---------- INVENTORY ---------- */
+  V.inventory = async (view) => {
+    const [vr, wh, st, mv] = await Promise.all([sb.from('product_variants').select('id,color,size,products(name_ar,sku)').order('product_id'), sb.from('warehouses').select('id,name,active').order('priority', { ascending: false }), sb.from('stock').select('*'), sb.from('stock_movements').select('*, product_variants(color,size,products(name_ar)), warehouses(name)').order('at', { ascending: false }).limit(200)]);
+    if (vr.error) return fail(vr.error); const W = wh.data || [], th = 3;
+    const rows = (vr.data || []).map((v) => { const r = { id: v.id, name: (v.products || {}).name_ar || '', sku: (v.products || {}).sku || '', color: v.color, size: v.size, total: 0 }; W.forEach((w) => { const s = (st.data || []).find((x) => x.variant_id === v.id && x.warehouse_id === w.id); r['w_' + w.id] = s ? s.qty : 0; r.total += r['w_' + w.id]; }); return r; });
+    view.innerHTML = `<div class="tt"><h1>المخزون</h1></div><div class="pnl" id="tb"></div><div class="pnl"><h3>سجل حركة المخزون (آخر 200)</h3><div id="mv"></div></div>`;
+    dtable($('#tb'), { rows, searchKeys: ['name', 'sku', 'color', 'size'], filters: [{ k: 'low', l: 'الكل', opts: [['1', 'منخفض المخزون']] }].slice(0, 0),
+      cols: [{ k: 'name', l: 'المنتج' }, { k: 'color', l: 'اللون' }, { k: 'size', l: 'المقاس' }].concat(W.map((w) => ({ k: 'w_' + w.id, l: w.name }))).concat([{ k: 'total', l: 'الإجمالي', f: (r) => (r.total <= th ? `<b style="color:#b91c1c">${r.total} ⚠</b>` : r.total) }, { k: 'id', l: '', s: false, f: (r) => `<button class="btn sm" data-adj="${r.id}">تعديل</button> <button class="btn sm o" data-tr="${r.id}">تحويل</button>` }]),
+      after: (el) => { $$('[data-adj]', el).forEach((b) => (b.onclick = () => adj(rows.find((r) => r.id === b.dataset.adj)))); $$('[data-tr]', el).forEach((b) => (b.onclick = () => tr(rows.find((r) => r.id === b.dataset.tr)))); } });
+    const REASON = { purchase: 'توريد', adjust: 'تسوية', sale: 'بيع', return: 'مرتجع', cancel: 'إلغاء طلب', transfer_in: 'تحويل وارد', transfer_out: 'تحويل صادر' };
+    $('#mv').innerHTML = tbl(['الوقت', 'المنتج', 'المخزن', 'قبل', 'بعد', 'الفرق', 'السبب'], (mv.data || []).map((m) => [dt(m.at), ((m.product_variants || {}).products || {}).name_ar + ' ' + ((m.product_variants || {}).color || '') + '/' + ((m.product_variants || {}).size || ''), (m.warehouses || {}).name, m.qty_before, m.qty_after, m.delta, REASON[m.reason] || m.reason]));
+    const wopts = W.filter((w) => w.active).map((w) => `<option value="${w.id}">${esc(w.name)}</option>`).join('');
+    function adj(r) { const m = modal(`<h2>تعديل مخزون: ${esc(r.name)} ${esc(r.color)}/${esc(r.size)}</h2><div class="fg"><label>المخزن<select id="aw">${wopts}</select></label><label>الكمية (موجب للإضافة، سالب للخصم)<input type="number" id="ad" value="1"></label><label>السبب<select id="ar"><option value="purchase">توريد</option><option value="adjust">تسوية جرد</option><option value="return">مرتجع</option></select></label></div><p><button class="btn" id="go">تنفيذ</button> <button class="btn o" id="cx">إغلاق</button></p>`); $('#cx', m).onclick = m.close; $('#go', m).onclick = async () => { const d = parseInt($('#ad', m).value, 10); if (!d) return toast('اكتب كمية', true); if (await rpc('adjust_stock', { p_variant: r.id, p_warehouse: $('#aw', m).value, p_delta: d, p_reason: $('#ar', m).value })) { toast('تم'); m.close(); V.inventory(view); } }; }
+    function tr(r) { const m = modal(`<h2>تحويل بين المخازن: ${esc(r.name)} ${esc(r.color)}/${esc(r.size)}</h2><div class="fg"><label>من<select id="tf">${wopts}</select></label><label>إلى<select id="tt2">${wopts}</select></label><label>الكمية<input type="number" min="1" id="tq" value="1"></label></div><p><button class="btn" id="go">تحويل</button> <button class="btn o" id="cx">إغلاق</button></p>`); $('#cx', m).onclick = m.close; $('#go', m).onclick = async () => { if (await rpc('transfer_stock', { p_variant: r.id, p_from: $('#tf', m).value, p_to: $('#tt2', m).value, p_qty: parseInt($('#tq', m).value, 10) })) { toast('تم التحويل'); m.close(); V.inventory(view); } }; }
+  };
+
+  /* ---------- WHATSAPP (manual send with prefilled message; official API can be added later) ---------- */
+  let WA = null;
+  const waPhone = (p) => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('0')) d = '20' + d.slice(1); return d; };
+  const waText = (tpl, o) => (tpl.ar || '').replace(/\{(\w+)\}/g, (_, k) => ({ name: o.customer_name, order_no: o.order_no, total: o.total }[k] ?? ''));
+  async function loadWA() { const r = await sb.from('settings').select('value').eq('key', 'whatsapp').maybeSingle(); WA = (r.data && r.data.value) || { enabled: true, templates: {} }; return WA; }
+  const WEV = { order_confirm: 'تأكيد الطلب', processing: 'بدء التجهيز', shipped: 'الشحن', delivered: 'التسليم', cancelled: 'الإلغاء', support: 'استلام طلب دعم' };
+
+  /* ---------- ORDERS ---------- */
+  V.orders = async (view) => {
+    const [r, wa] = await Promise.all([sb.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(1000), loadWA()]); if (r.error) return fail(r.error);
+    const rows = r.data.map((o) => ({ ...o, items_n: o.order_items.reduce((a, b) => a + b.qty, 0), no: String(o.order_no) }));
+    view.innerHTML = `<div class="tt"><h1>الطلبات</h1></div><div class="pnl" id="tb"></div>`;
+    dtable($('#tb'), { rows, searchKeys: ['no', 'customer_name', 'phone'], filters: [{ k: 'status', l: 'كل الحالات', opts: Object.entries(ST) }], onRow: open,
+      cols: [{ k: 'order_no', l: 'رقم' , f: (o) => '#' + o.order_no }, { k: 'created_at', l: 'التاريخ', f: (o) => dt(o.created_at) }, { k: 'customer_name', l: 'العميل' }, { k: 'phone', l: 'الهاتف' }, { k: 'governorate', l: 'المحافظة' }, { k: 'items_n', l: 'قطع' }, { k: 'total', l: 'الإجمالي', f: (o) => money(o.total) }, { k: 'status', l: 'الحالة', f: (o) => pill(ST, o.status) }] });
+    async function open(o) {
+      const h = await sb.from('order_status_log').select('*').eq('order_id', o.id).order('at');
+      const m = modal(`<h2>طلب #${o.order_no} ${pill(ST, o.status)}</h2><p><b>${esc(o.customer_name)}</b> - ${esc(o.phone)}<br>${esc(o.governorate)} - ${esc(o.city || '')} - ${esc(o.address)}<br><small class="mut">${esc(o.notes || '')}</small></p>
+        ${tbl(['المنتج', 'اللون', 'المقاس', 'الكمية', 'السعر', 'الإجمالي'], o.order_items.map((i) => [i.name, i.color, i.size, i.qty, money(i.unit_price), money(i.unit_price * i.qty)]))}
+        <p>المنتجات: ${money(o.subtotal)} | الخصم${o.coupon_code ? ' (' + esc(o.coupon_code) + ')' : ''}: ${money(o.discount)} | الشحن: ${money(o.shipping)} | <b>الإجمالي: ${money(o.total)}</b> | الدفع: عند الاستلام</p>
+        <div class="toolbar"><select id="ns">${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`).join('')}</select><input id="nn" placeholder="ملاحظة (اختياري)"><button class="btn sm" id="us">تغيير الحالة</button></div>
+        <div class="toolbar"><a class="btn sm o" target="_blank" href="../invoice.html?o=${o.id}&f=a4">طباعة فاتورة A4</a><a class="btn sm o" target="_blank" href="../invoice.html?o=${o.id}&f=receipt">إيصال صغير</a><select id="wt">${Object.entries(WEV).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><button class="btn sm" id="wsend" style="background:#25d366;border-color:#25d366">واتساب للعميل</button></div>
+        <h3>سجل الحالات</h3>${tbl(['الوقت', 'من', 'إلى', 'بواسطة', 'ملاحظة'], (h.data || []).map((x) => [dt(x.at), ST[x.from_status] || '', ST[x.to_status], x.actor_email || 'النظام', x.note || '']))}
+        <p><button class="btn o" id="cx">إغلاق</button></p>`);
+      $('#cx', m).onclick = m.close;
+      $('#us', m).onclick = async () => { const ns = $('#ns', m).value; if (['cancelled', 'returned'].includes(ns) && !confirm('سيتم إرجاع المخزون. تأكيد؟')) return; if (await rpc('set_order_status', { p_order: o.id, p_status: ns, p_note: $('#nn', m).value || null })) { toast('تم تحديث الحالة'); m.close(); V.orders(view); } };
+      $('#wsend', m).onclick = async () => { const ev = $('#wt', m).value, tpl = (WA.templates || {})[ev]; if (!WA.enabled) return toast('واتساب متوقف من الإعدادات', true); if (!tpl || !tpl.on) return toast('هذه الرسالة متوقفة في إعدادات واتساب', true); const text = waText(tpl, o); window.open(`https://wa.me/${waPhone(o.phone)}?text=${encodeURIComponent(text)}`, '_blank'); await sb.from('wa_log').insert({ order_id: o.id, phone: waPhone(o.phone), event: ev, body: text, mode: 'manual', status: 'opened', actor: me.id }); toast('اتفتح واتساب بالرسالة جاهزة. اضغط إرسال هناك.'); };
+    }
+  };
+
+  V.customers = async (view) => {
+    const [p, o] = await Promise.all([sb.from('profiles').select('*').order('created_at', { ascending: false }), sb.from('orders').select('user_id,total,status')]); if (p.error) return fail(p.error);
+    const rows = p.data.map((c) => { const mine = (o.data || []).filter((x) => x.user_id === c.id); return { ...c, n: mine.length, spent: mine.filter((x) => !['cancelled', 'returned'].includes(x.status)).reduce((a, b) => a + +b.total, 0) }; });
+    view.innerHTML = `<div class="tt"><h1>العملاء</h1></div><div class="pnl" id="tb"></div><p class="mut">يظهر هنا العملاء أصحاب الحسابات. طلبات الضيوف تظهر في تبويب الطلبات.</p>`;
+    dtable($('#tb'), { rows, searchKeys: ['full_name', 'phone'], cols: [{ k: 'full_name', l: 'الاسم' }, { k: 'phone', l: 'الهاتف' }, { k: 'created_at', l: 'تاريخ التسجيل', f: (c) => dt(c.created_at) }, { k: 'n', l: 'عدد الطلبات' }, { k: 'spent', l: 'إجمالي الإنفاق', f: (c) => money(c.spent) }] });
+  };
+
+  V.reviews = async (view) => {
+    const r = await sb.from('reviews').select('*, products(name_ar)').order('created_at', { ascending: false }); if (r.error) return fail(r.error);
+    const RS = { pending: 'بانتظار الموافقة', approved: 'معتمد', rejected: 'مرفوض' };
+    const rows = r.data.map((x) => ({ ...x, pname: (x.products || {}).name_ar }));
+    view.innerHTML = `<div class="tt"><h1>التقييمات</h1></div><div class="pnl" id="tb"></div>`;
+    dtable($('#tb'), { rows, searchKeys: ['pname', 'author_name', 'body'], filters: [{ k: 'status', l: 'كل الحالات', opts: Object.entries(RS) }],
+      cols: [{ k: 'pname', l: 'المنتج' }, { k: 'author_name', l: 'العميل' }, { k: 'rating', l: 'التقييم', f: (x) => '★'.repeat(x.rating) }, { k: 'body', l: 'التعليق' }, { k: 'status', l: 'الحالة', f: (x) => `<span class="pill">${RS[x.status]}</span>` }, { k: 'id', l: '', s: false, f: (x) => `<button class="btn sm" data-a="${x.id}">اعتماد</button> <button class="btn sm o" data-r="${x.id}">رفض</button>` }],
+      after: (el) => { const go = async (id, s) => { if (await rpc('moderate_review', { p_id: id, p_status: s })) { toast('تم'); V.reviews(view); } }; $$('[data-a]', el).forEach((b) => (b.onclick = () => go(b.dataset.a, 'approved'))); $$('[data-r]', el).forEach((b) => (b.onclick = () => go(b.dataset.r, 'rejected'))); } });
+  };
+
+  /* ---------- SETTINGS (store, homepage, pixel, automation switches) ---------- */
+  async function getSet(k) { const r = await sb.from('settings').select('value').eq('key', k).maybeSingle(); return (r.data && r.data.value) || {}; }
+  async function putSet(k, v) { const r = await sb.from('settings').upsert({ key: k, value: v, updated_at: new Date().toISOString() }); if (r.error) return fail(r.error); toast('تم الحفظ'); return true; }
+  V.settings = async (view) => {
+    const [st, me2, au] = await Promise.all([getSet('store'), getSet('meta'), getSet('automation')]);
+    const FS = [{ k: 'name_ar', l: 'اسم المتجر (عربي)' }, { k: 'name_en', l: 'اسم المتجر (English)' }, { k: 'tagline_ar', l: 'الشعار (عربي)' }, { k: 'tagline_en', l: 'الشعار (English)' }, { k: 'email', l: 'البريد' }, { k: 'whatsapp', l: 'واتساب (بصيغة دولية بدون +، مثال 201031647284)' }, { k: 'facebook', l: 'رابط فيسبوك' }, { k: 'instagram', l: 'رابط انستجرام' }, { k: 'announcement_ar', l: 'شريط الإعلانات (عربي، فارغ = مخفي)' }, { k: 'announcement_en', l: 'شريط الإعلانات (English)' }, { k: 'low_stock_threshold', l: 'حد تنبيه المخزون المنخفض', t: 'number' }];
+    const FM = [{ k: 'pixel_enabled', l: 'تشغيل Meta Pixel (بعد موافقة العميل على الكوكيز فقط)', t: 'checkbox' }, { k: 'pixel_id', l: 'Pixel ID' }];
+    const FA = [{ k: 'automation_enabled', l: 'مفتاح الأتمتة الرئيسي (يوقف كل الذكاء الاصطناعي لو أُغلق)', t: 'checkbox' }, { k: 'ai_agent_enabled', l: 'تشغيل مساعد الإدارة الذكي', t: 'checkbox' }, { k: 'support_bot_enabled', l: 'تشغيل بوت خدمة العملاء', t: 'checkbox' }];
+    view.innerHTML = `<div class="tt"><h1>إعدادات المتجر</h1></div><div class="pnl"><h3>بيانات المتجر</h3>${formHTML(FS, st)}<p><button class="btn" id="s1">حفظ</button></p></div><div class="pnl"><h3>Meta Pixel</h3>${formHTML(FM, me2)}<p class="mut">Conversions API وكتالوج المنتجات غير مفعّلين في هذه النسخة (راجع README).</p><p><button class="btn" id="s2">حفظ</button></p></div><div class="pnl"><h3>مفاتيح الأتمتة والذكاء الاصطناعي</h3>${formHTML(FA, { automation_enabled: true, ai_agent_enabled: true, support_bot_enabled: true, ...au })}<p><button class="btn" id="s3">حفظ</button></p></div>`;
+    $('#s1').onclick = () => putSet('store', { ...st, ...readForm(FS, view) }); $('#s2').onclick = () => putSet('meta', { ...me2, ...readForm(FM, view) }); $('#s3').onclick = () => putSet('automation', { ...au, ...readForm(FA, view) });
+  };
+  V.homepage = async (view) => {
+    const h = await getSet('home'); h.hero = h.hero || {}; h.sections = h.sections || [];
+    const NM = { categories: 'التصنيفات', new: 'أحدث المنتجات', best: 'الأكثر مبيعاً', featured: 'المميزة', sale: 'العروض والخصومات', about: 'تعريف بالبراند', social: 'التواصل الاجتماعي' };
+    const FH = [{ k: 'title_ar', l: 'العنوان (عربي)' }, { k: 'title_en', l: 'العنوان (English)' }, { k: 'sub_ar', l: 'النص الفرعي (عربي)' }, { k: 'sub_en', l: 'النص الفرعي (English)' }, { k: 'btn_ar', l: 'نص الزر (عربي)' }, { k: 'btn_en', l: 'نص الزر (English)' }, { k: 'link', l: 'رابط الزر' }, { k: 'image', l: 'رابط صورة الهيرو' }];
+    const FT = [{ k: 'about_ar', l: 'نص التعريف (عربي)', t: 'textarea' }, { k: 'about_en', l: 'نص التعريف (English)', t: 'textarea' }];
+    const draw = () => { view.innerHTML = `<div class="tt"><h1>محتوى الصفحة الرئيسية</h1></div><div class="pnl"><h3>الهيرو (الحملة الرئيسية)</h3>${formHTML(FH, h.hero)}<p>رفع صورة: <input type="file" id="hi" accept="image/*"></p></div><div class="pnl"><h3>ترتيب الأقسام وإظهارها</h3>${h.sections.map((s, i) => `<div class="toolbar"><label class="ck"><input type="checkbox" data-on="${i}" ${s.on ? 'checked' : ''}> ${NM[s.id] || s.id}</label><button class="btn sm o" data-u="${i}">↑</button><button class="btn sm o" data-d="${i}">↓</button></div>`).join('')}</div><div class="pnl">${formHTML(FT, h)}</div><p><button class="btn" id="sv">حفظ</button></p>`;
+      $$('[data-u]').forEach((b) => (b.onclick = () => { const i = +b.dataset.u; if (i) { sync(); [h.sections[i - 1], h.sections[i]] = [h.sections[i], h.sections[i - 1]]; draw(); } })); $$('[data-d]').forEach((b) => (b.onclick = () => { const i = +b.dataset.d; if (i < h.sections.length - 1) { sync(); [h.sections[i + 1], h.sections[i]] = [h.sections[i], h.sections[i + 1]]; draw(); } }));
+      $('#hi').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; const path = `home-${Date.now()}-${f.name.replace(/[^a-z0-9._-]/gi, '_')}`; const r = await sb.storage.from('products').upload(path, f, { contentType: f.type }); if (r.error) return fail(r.error); sync(); h.hero.image = sb.storage.from('products').getPublicUrl(path).data.publicUrl; draw(); };
+      $('#sv').onclick = async () => { sync(); await putSet('home', h); }; };
+    const sync = () => { Object.assign(h.hero, readForm(FH, view)); Object.assign(h, readForm(FT, view)); $$('[data-on]').forEach((c) => (h.sections[+c.dataset.on].on = c.checked)); };
+    draw();
+  };
+
+  V.whatsapp = async (view) => {
+    const w = await loadWA(); w.templates = w.templates || {};
+    const logs = await sb.from('wa_log').select('*').order('at', { ascending: false }).limit(100);
+    const sample = { customer_name: 'أحمد', order_no: 5100, total: 650 };
+    view.innerHTML = `<div class="tt"><h1>إعدادات واتساب</h1></div><div class="pnl"><div class="msg">الوضع الحالي: <b>إرسال يدوي</b>. الزر في صفحة الطلب يفتح واتساب برسالة جاهزة وأنت تضغط إرسال. الإرسال التلقائي الكامل يحتاج WhatsApp Business API الرسمي (مدفوع حسب الرسائل) وغير مفعّل. راجع README.</div><label class="ck"><input type="checkbox" id="we" ${w.enabled ? 'checked' : ''}> تفعيل رسائل واتساب (مفتاح رئيسي)</label></div>${Object.entries(WEV).map(([k, l]) => { const t = w.templates[k] || { on: true, ar: '', en: '' }; return `<div class="pnl"><label class="ck"><input type="checkbox" data-on="${k}" ${t.on ? 'checked' : ''}> <b>${l}</b></label><label>النص (عربي) - المتغيرات: {name} {order_no} {total}<textarea data-t="${k}">${esc(t.ar)}</textarea></label><label>English<textarea data-te="${k}">${esc(t.en)}</textarea></label><p class="mut">معاينة: ${esc(waText(t, sample))}</p></div>`; }).join('')}<p><button class="btn" id="sv">حفظ</button></p><div class="pnl"><h3>سجل الإرسال</h3>${tbl(['الوقت', 'الهاتف', 'الحدث', 'الوضع', 'الحالة'], (logs.data || []).map((x) => [dt(x.at), x.phone, WEV[x.event] || x.event, x.mode === 'manual' ? 'يدوي' : 'API', x.status === 'opened' ? 'تم فتح واتساب' : x.status]))}</div>`;
+    $('#sv').onclick = () => { const t = {}; Object.keys(WEV).forEach((k) => (t[k] = { on: $(`[data-on="${k}"]`).checked, ar: $(`[data-t="${k}"]`).value, en: $(`[data-te="${k}"]`).value })); putSet('whatsapp', { ...w, enabled: $('#we').checked, mode: 'manual', templates: t }); };
+  };
+
+  /* ---------- CHATS (live view, silent take over) ---------- */
+  let chan = null;
+  V.chats = async (view) => {
+    const [ss, sr] = await Promise.all([sb.from('chat_sessions').select('*').order('last_message_at', { ascending: false }).limit(100), sb.from('support_requests').select('*').order('created_at', { ascending: false }).limit(50)]); if (ss.error) return fail(ss.error);
+    view.innerHTML = `<div class="tt"><h1>خدمة العملاء والمحادثات</h1></div><div class="cb"><div class="l" id="cl"></div><div class="r"><div class="b" id="cm"><p class="mut c">اختار محادثة</p></div><div class="bar2" id="cbar"></div></div></div><div class="pnl mt"><h3>طلبات التواصل مع موظف</h3>${tbl(['الوقت', 'الاسم', 'الهاتف', 'ملاحظة', 'الحالة'], (sr.data || []).map((x) => [dt(x.created_at), x.name, x.phone, x.note, x.status]))}</div>`;
+    let cur = null; const list = ss.data;
+    const drawL = () => { $('#cl').innerHTML = list.map((s) => `<div data-s="${s.id}" class="${cur === s.id ? 'on' : ''}">${esc(s.customer_label || 'زائر ' + s.id.slice(0, 4))} ${s.taken_over_by ? '<span class="pill">مستلمة</span>' : ''}<br><small class="mut">${dt(s.last_message_at)}</small></div>`).join('') || '<p class="mut c">لا توجد محادثات</p>'; $$('[data-s]').forEach((d) => (d.onclick = () => openS(d.dataset.s))); };
+    async function openS(id) { cur = id; drawL(); const s = list.find((x) => x.id === id); const m = await sb.from('chat_messages').select('*').eq('session_id', id).order('id'); const L = { customer: 'العميل', ai: 'AI', admin: 'موظف' };
+      $('#cm').innerHTML = (m.data || []).map((x) => `<div class="m ${x.role}"><small>${L[x.role]}</small><br>${esc(x.content)}</div>`).join(''); $('#cm').scrollTop = 1e6;
+      const mine = s.taken_over_by === me.id;
+      $('#cbar').innerHTML = s.taken_over_by ? `<input id="rt" placeholder="${mine ? 'اكتب ردك (العميل مش هيعرف إنه موظف بدل الـ AI)' : 'المحادثة مستلمة من موظف آخر'}" ${mine ? '' : 'disabled'}><button class="btn sm" id="rs" ${mine ? '' : 'disabled'}>رد</button><button class="btn sm o" id="rl">إعادة للـ AI</button>` : '<button class="btn sm" id="tk">استلام المحادثة (إيقاف رد الـ AI)</button>';
+      if (s.taken_over_by) { $('#rl').onclick = async () => { await sb.from('chat_sessions').update({ taken_over_by: null, taken_over_at: null }).eq('id', id); s.taken_over_by = null; openS(id); }; if (mine) { const send = async () => { const v = $('#rt').value.trim(); if (!v) return; $('#rt').value = ''; const r = await sb.from('chat_messages').insert({ session_id: id, role: 'admin', content: v }); if (r.error) return fail(r.error); await sb.from('chat_sessions').update({ last_message_at: new Date().toISOString() }).eq('id', id); openS(id); }; $('#rs').onclick = send; $('#rt').onkeydown = (e) => e.key === 'Enter' && send(); } }
+      else $('#tk').onclick = async () => { const r = await sb.from('chat_sessions').update({ taken_over_by: me.id, taken_over_at: new Date().toISOString() }).eq('id', id); if (r.error) return fail(r.error); s.taken_over_by = me.id; openS(id); };
+    }
+    drawL();
+    if (chan) sb.removeChannel(chan);
+    chan = sb.channel('chat-live').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (p) => { const s = list.find((x) => x.id === p.new.session_id); if (s) s.last_message_at = p.new.created_at; if (p.new.session_id === cur) openS(cur); else drawL(); if (!s) V.chats(view); }).subscribe();
+  };
+
+  /* ---------- AI ADMIN ASSISTANT ---------- */
+  V.assistant = async (view) => {
+    const hist = []; let local = false;
+    view.innerHTML = `<div class="tt"><h1>مساعد الإدارة الذكي</h1></div><div class="pnl"><p class="mut">اطلب منه إجراءات حقيقية: "اعرض الطلبات الجديدة"، "المخزون المنخفض"، "إحصائيات المبيعات"، "اعمل كوبون ..."، "اخف المنتج ...". الإلغاء والمرتجع يطلبوا تأكيدك. كل إجراء يتسجل في سجل العمليات.</p><div class="cb" style="grid-template-columns:1fr;height:60vh"><div class="r"><div class="b" id="ab"></div><form class="bar2" id="af"><input id="ai" placeholder="اكتب طلبك..." autocomplete="off"><button class="btn sm">إرسال</button></form></div></div></div>`;
+    const say = (c, t, extra) => { const d = document.createElement('div'); d.className = 'm ' + c; d.textContent = t; if (extra) d.appendChild(extra); $('#ab').appendChild(d); $('#ab').scrollTop = 1e6; return d; };
+    say('bot', 'أهلاً! أنا مساعد الإدارة. اطلب مني أي إجراء من اللي فوق.');
+    const confirmBox = (pa) => { const w = document.createElement('div'); w.innerHTML = `<p><b>تأكيد مطلوب:</b> ${esc(pa.summary)}</p>`; const y = document.createElement('button'); y.className = 'btn sm'; y.textContent = 'تأكيد'; const n = document.createElement('button'); n.className = 'btn sm o'; n.textContent = 'إلغاء'; w.append(y, ' ', n); y.onclick = async () => { w.remove(); const r = await callAI({ confirm: pa }); show(r); }; n.onclick = () => { w.remove(); say('bot', 'تم الإلغاء.'); }; return w; };
+    const show = (r) => { if (!r) return; if (r.error) return say('bot', 'خطأ: ' + r.error); (r.actions || []).forEach((a) => say('bot', (a.ok ? '✓ ' : '✗ ') + a.text)); if (r.reply) say('bot', r.reply, r.pending_action ? confirmBox(r.pending_action) : null); else if (r.pending_action) say('bot', 'محتاج تأكيدك.', confirmBox(r.pending_action)); };
+    async function callAI(body) {
+      const { data } = await sb.auth.getSession();
+      try { const resp = await fetch(C.SUPABASE_URL + '/functions/v1/ai-agent', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + data.session.access_token }, body: JSON.stringify({ messages: hist, ...body }) });
+        const j = await resp.json().catch(() => ({})); if (resp.status === 503 || resp.status === 404 || j.error === 'ai_not_configured') return { fallback: true, why: j.error }; if (!resp.ok) return { error: j.error || 'HTTP ' + resp.status }; return j; } catch (e) { return { fallback: true, why: 'unreachable' }; }
+    }
+    $('#af').onsubmit = async (e) => { e.preventDefault(); const v = $('#ai').value.trim(); if (!v) return; $('#ai').value = ''; say('me', v); hist.push({ role: 'user', text: v });
+      const r = await callAI({}); if (r && r.fallback) { if (!local) { local = true; say('bot', r.why === 'automation_off' ? 'المساعد متوقف من إعدادات الأتمتة.' : 'مفتاح Gemini غير مضبوط (أو الدالة غير منشورة)، فبشتغل بالأوامر المحلية البسيطة فقط. شوف SETUP.md لتفعيل الذكاء الاصطناعي.'); } if (r.why === 'automation_off') return; return localCmd(v); }
+      if (r && r.reply) hist.push({ role: 'model', text: r.reply }); show(r); };
+    async function localCmd(v) {
+      const t = v.toLowerCase();
+      if (/طلبات.*جديد|new orders|pending/.test(t)) { const r = await sb.from('orders').select('order_no,customer_name,total,created_at').eq('status', 'pending').order('created_at', { ascending: false }).limit(15); return say('bot', (r.data || []).length ? r.data.map((o) => `#${o.order_no} ${o.customer_name} ${money(o.total)}`).join('\n') : 'لا توجد طلبات جديدة.'); }
+      if (/مخزون|low stock|ناقص/.test(t)) { const s = await rpc('stats_summary', { p_days: 30 }); return say('bot', s && s.low_stock && s.low_stock.length ? s.low_stock.map((x) => `${x.name_ar} ${x.color}/${x.size}: ${x.available}`).join('\n') : 'لا يوجد مخزون منخفض.'); }
+      if (/إحصائ|احصائ|stats|مبيعات/.test(t)) { const s = await rpc('stats_summary', { p_days: 30 }); return say('bot', s && s.sales !== undefined ? `مبيعات 30 يوم: ${money(s.sales)}\nالطلبات: ${s.orders}\nفي الانتظار: ${s.pending}\nالأكثر مبيعاً: ${s.top_products.map((x) => x.name + ' (' + x.qty + ')').join('، ') || '-'}` : 'غير متاح.'); }
+      const h = t.match(/^(اخف|أخف|hide|اظهر|أظهر|show)\s+(.+)$/); if (h) { const hide = /اخف|أخف|hide/.test(h[1]); const r = await sb.from('products').select('id,name_ar,name_en').or(`name_ar.ilike.%${h[2].replace(/[%,()]/g, '')}%,name_en.ilike.%${h[2].replace(/[%,()]/g, '')}%`).limit(2); if (!r.data || r.data.length !== 1) return say('bot', r.data && r.data.length > 1 ? 'في أكتر من منتج بالاسم ده، حدد أكتر.' : 'ملقيتش المنتج.'); const u = await sb.from('products').update({ status: hide ? 'hidden' : 'active' }).eq('id', r.data[0].id); return say('bot', u.error ? 'فشل: ' + u.error.message : `${hide ? 'تم إخفاء' : 'تم إظهار'} ${r.data[0].name_ar} (متسجل في سجل العمليات).`); }
+      say('bot', 'الأوامر المحلية المتاحة: "طلبات جديدة"، "مخزون منخفض"، "إحصائيات"، "اخف <اسم منتج>"، "اظهر <اسم منتج>". باقي الأوامر محتاجة تفعيل Gemini.');
+    }
+  };
+
+  /* ---------- REPORTS ---------- */
+  V.reports = async (view) => {
+    view.innerHTML = `<div class="tt"><h1>التقارير</h1><select id="dy"><option value="7">7 أيام</option><option value="30" selected>30 يوم</option><option value="90">90 يوم</option></select></div><div id="rp"></div>`;
+    const go = async () => { const s = await rpc('stats_summary', { p_days: +$('#dy').value }); if (!s || s === true) return; const mx = Math.max(1, ...s.daily.map((d) => +d.sales)); const f = s.funnel || {};
+      $('#rp').innerHTML = `<div class="cards"><div class="cd"><small>المبيعات</small><b>${money(s.sales)}</b></div><div class="cd"><small>الطلبات</small><b>${s.orders}</b></div><div class="cd"><small>مشاهدات المنتجات</small><b>${f.ViewContent || 0}</b></div><div class="cd"><small>إضافة للسلة</small><b>${f.AddToCart || 0}</b></div><div class="cd"><small>الضغط على اشتري الآن</small><b>${f.BuyNowClick || 0}</b></div><div class="cd"><small>بدء إتمام الطلب</small><b>${f.InitiateCheckout || 0}</b></div><div class="cd"><small>طلبات مكتملة (Purchase)</small><b>${f.Purchase || 0}</b></div><div class="cd"><small>معدل التحويل</small><b>${f.ViewContent ? ((f.Purchase || 0) / f.ViewContent * 100).toFixed(1) + '%' : '-'}</b></div></div><p class="mut">أحداث الزيارات تُسجل فقط للزوار الذين وافقوا على الكوكيز.</p>
+      <div class="pnl"><h3>المبيعات اليومية</h3><div class="bars">${s.daily.map((d) => `<div><span style="width:80px">${d.day}</span><i style="width:${(d.sales / mx) * 60}%"></i> ${money(d.sales)} (${d.orders})</div>`).join('') || '<p class="mut">لا بيانات</p>'}</div></div>
+      <div class="pnl"><h3>الأكثر مشاهدة</h3>${tbl(['المنتج', 'المشاهدات'], s.top_viewed.map((x) => [x.name_ar, x.views]))}</div><div class="pnl"><h3>مصادر الطلبات (UTM)</h3>${tbl(['المصدر', 'الطلبات'], s.sources.map((x) => [x.src, x.orders]))}</div><div class="pnl"><h3>الأكثر مبيعاً</h3>${tbl(['المنتج', 'الكمية', 'الإيراد'], s.top_products.map((x) => [x.name, x.qty, money(x.revenue)]))}</div>`; };
+    $('#dy').onchange = go; go();
+  };
+
+  /* ---------- USERS & AUDIT ---------- */
+  V.users = async (view) => {
+    const r = await sb.from('staff').select('*').order('created_at'); if (r.error) return fail(r.error);
+    view.innerHTML = `<div class="tt"><h1>المستخدمون والصلاحيات</h1></div><div class="pnl"><h3>إضافة مسؤول</h3><p class="mut">الشخص لازم يكون عمل حساب أولاً من صفحة الحساب في المتجر بنفس الإيميل.</p><div class="toolbar"><input id="ue" type="email" placeholder="الإيميل"><select id="ur">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><button class="btn sm" id="ua">إضافة</button></div></div><div class="pnl" id="tb"></div><p class="mut">مالك: كل شيء. مدير: كل شيء عدا المستخدمين. مخزون: المخزون فقط. طلبات: الطلبات والعملاء. محتوى: المنتجات والصفحة الرئيسية والتقييمات.</p>`;
+    dtable($('#tb'), { rows: r.data, searchKeys: ['email'], cols: [{ k: 'email', l: 'الإيميل' }, { k: 'role', l: 'الدور', f: (x) => `<select data-r="${x.user_id}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${k === x.role ? 'selected' : ''}>${v}</option>`).join('')}</select>` }, { k: 'active', l: 'نشط', f: (x) => `<input type="checkbox" data-a="${x.user_id}" ${x.active ? 'checked' : ''}>` }],
+      after: (el) => { $$('[data-r]', el).forEach((s) => (s.onchange = async () => { const u = await sb.from('staff').update({ role: s.value }).eq('user_id', s.dataset.r); u.error ? fail(u.error) : toast('تم تغيير الدور'); })); $$('[data-a]', el).forEach((c) => (c.onchange = async () => { const u = await sb.from('staff').update({ active: c.checked }).eq('user_id', c.dataset.a); u.error ? fail(u.error) : toast('تم'); })); } });
+    $('#ua').onclick = async () => { if (await rpc('add_staff', { p_email: $('#ue').value, p_role: $('#ur').value })) { toast('تمت الإضافة'); V.users(view); } };
+  };
+  V.audit = async (view) => {
+    const r = await sb.from('audit_log').select('*').order('at', { ascending: false }).limit(500); if (r.error) return fail(r.error);
+    const rows = r.data.map((x) => ({ ...x, d: JSON.stringify(x.details || {}).slice(0, 160) }));
+    view.innerHTML = `<div class="tt"><h1>سجل العمليات</h1></div><div class="pnl" id="tb"></div>`;
+    dtable($('#tb'), { rows, per: 30, searchKeys: ['action', 'actor_email', 'entity', 'd'], filters: [{ k: 'source', l: 'كل المصادر', opts: [['panel', 'لوحة التحكم'], ['ai', 'المساعد الذكي'], ['system', 'النظام']] }], cols: [{ k: 'at', l: 'الوقت', f: (x) => dt(x.at) }, { k: 'actor_email', l: 'المسؤول', f: (x) => esc(x.actor_email || 'النظام') }, { k: 'source', l: 'المصدر' }, { k: 'action', l: 'الإجراء' }, { k: 'entity_id', l: 'المعرف', f: (x) => esc((x.entity_id || '').slice(0, 8)) }, { k: 'd', l: 'تفاصيل', s: false, f: (x) => `<small>${esc(x.d)}</small>` }] });
+  };
+
+  /* ---------- SHELL ---------- */
+  async function shell() {
+    const nav = TABS.filter((t) => allowed(t[2])); const cur = () => (location.hash.slice(1) || 'dashboard');
+    root.innerHTML = `<div class="lay"><aside class="sb" id="sb"><h3><img src="../assets/logo.svg" alt="">TOP ZERO</h3>${nav.map((t) => `<a data-t="${t[0]}" href="#${t[0]}">${t[1]}</a>`).join('')}<hr style="border-color:#222"><a id="lo">تسجيل الخروج (${esc(me.email)} - ${ROLES[role]})</a></aside><main class="mn"><button class="btn sm o" id="mb" style="display:none;margin-bottom:8px">☰ القائمة</button><div id="vw"></div></main></div>`;
+    if (innerWidth < 860) $('#mb').style.display = 'inline-flex'; $('#mb').onclick = () => $('#sb').classList.toggle('open');
+    $('#lo').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+    const go = async () => { const k = cur(); const t = nav.find((x) => x[0] === k) || nav[0]; $$('.sb a[data-t]').forEach((a) => a.classList.toggle('on', a.dataset.t === t[0])); $('#sb').classList.remove('open'); if (chan && t[0] !== 'chats') { sb.removeChannel(chan); chan = null; } const v = $('#vw'); v.innerHTML = '<p class="mut">جاري التحميل...</p>'; try { await V[t[0]](v); } catch (e) { fail(e); } };
+    window.onhashchange = go; go();
+  }
+  function loginView(msg2) {
+    root.innerHTML = `<div class="login"><h2 style="margin-top:0">لوحة تحكم TOP ZERO</h2><form class="f" id="lf"><input type="email" id="le" placeholder="الإيميل" required><input type="password" id="lp" placeholder="كلمة المرور" required><div id="lm">${msg2 ? `<div class="msg err">${esc(msg2)}</div>` : ''}</div><button class="btn block">دخول</button></form><p class="mut c" style="font-size:12px">هذه الصفحة للمسؤولين فقط. الدخول بإيميل وكلمة مرور.</p></div>`;
+    $('#lf').onsubmit = async (e) => { e.preventDefault(); const r = await sb.auth.signInWithPassword({ email: $('#le').value, password: $('#lp').value }); if (r.error) return ($('#lm').innerHTML = `<div class="msg err">${esc(r.error.message)}</div>`); boot(); };
+  }
+  async function boot() {
+    const { data } = await sb.auth.getSession(); if (!data.session) return loginView();
+    me = data.session.user; const r = await sb.rpc('my_role'); role = r.data;
+    if (!role) { root.innerHTML = `<div class="login"><h2>ما عندكش صلاحية دخول</h2><p>الحساب: ${esc(me.email)}</p><p class="mut">لو ده أول مرة تجهز المتجر وما فيش مالك لسه، اضغط الزر لتصبح المالك. هيشتغل مرة واحدة فقط.</p><button class="btn block" id="co">أنا مالك المتجر</button> <button class="btn o block mt" id="lo2">خروج</button></div>`; $('#lo2').onclick = async () => { await sb.auth.signOut(); location.reload(); }; $('#co').onclick = async () => { const x = await sb.rpc('claim_owner'); if (x.error) return fail(x.error); location.reload(); }; return; }
+    shell();
+  }
+  boot();
+})();
