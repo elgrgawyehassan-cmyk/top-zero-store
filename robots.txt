@@ -1,9 +1,14 @@
 User-agent: *
 Allow: /
 Disallow: /admin/
+Disallow: /admin-next/
+Disallow: /preview-motion/
+Disallow: /_after/
+Disallow: /checkout-next.html
+Disallow: /invoice-next.html
 Disallow: /invoice.html
 Disallow: /account.html
 Disallow: /checkout.html
 Disallow: /cart.html
-# Replace the URL below with your real site address:
-Sitemap: https://YOUR-USERNAME.github.io/top-zero-store/sitemap.xml
+# Site address:
+Sitemap: https://elgrgawyehassan-cmyk.github.io/top-zero-store/sitemap.xml
