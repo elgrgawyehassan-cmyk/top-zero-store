@@ -129,7 +129,7 @@
       const r = await TZ.db.from('shipping_rates').select('governorate,price,eta_text').eq('active', true).order('governorate'); govs = r.data || [];
       const { data } = await TZ.db.auth.getSession(); if (data.session) { const p = await TZ.db.from('profiles').select('*').eq('id', data.session.user.id).maybeSingle(); prof = p.data || {}; }
     }
-    $('#app').innerHTML = `<div class="wrap sec"><h1>${t('checkout')}</h1><div class="two"><form class="box f" id="cf"><label>${t('name')}<input name="name" required value="${esc(prof.full_name || '')}"></label><label>${t('phone')}<input name="phone" required inputmode="tel" value="${esc(prof.phone || '')}"></label><div class="r2"><label>${t('gov')}<select name="gov" required><option value="">${t('choose')}</option>${govs.map((g) => `<option>${esc(g.governorate)}</option>`).join('')}</select></label><label>${t('city')}<input name="city"></label></div><label>${t('address')}<textarea name="address" required></textarea></label><label>${t('notes')}<textarea name="notes"></textarea></label><label>${t('payment')}<select disabled><option>${t('cod')}</option></select></label><div id="cm"></div><button class="btn block" id="po">${t('placeOrder')}</button></form><div class="box" id="sum"></div></div></div>`;
+    $('#app').innerHTML = `<div class="wrap sec"><h1>${t('checkout')}</h1><div class="two"><form class="box f" id="cf"><label>${t('name')}<input name="name" required value="${esc(prof.full_name || '')}"></label><label>${t('phone')}<input name="phone" required inputmode="tel" value="${esc(prof.phone || '')}"></label><label>${t('phone2')}<input name="phone2" inputmode="tel"></label><div class="r2"><label>${t('gov')}<select name="gov" required><option value="">${t('choose')}</option>${govs.map((g) => `<option>${esc(g.governorate)}</option>`).join('')}</select></label><label>${t('city')}<input name="city"></label></div><label>${t('address')}<textarea name="address" required></textarea></label><label>${t('notes')}<textarea name="notes"></textarea></label><label>${t('payment')}<select disabled><option>${t('cod')}</option></select></label><div id="cm"></div><button class="btn block" id="po">${t('placeOrder')}</button></form><div class="box" id="sum"></div></div></div>`;
     const f = $('#cf'); let quote = null, coupon = '';
     const items = () => TZ.cart.get().map((x) => ({ variant_id: x.variant_id, qty: x.qty }));
     const eta = () => { const g = govs.find((x) => x.governorate === f.gov.value); return g && g.eta_text ? `<p class="mut">${esc(g.eta_text)}</p>` : ''; };
@@ -148,7 +148,7 @@
     f.onsubmit = async (e) => {
       e.preventDefault(); const m = $('#cm'); if (TZ.demo) return msg(m, t('demo'), 'err');
       $('#po').disabled = true; msg(m, t('loading'));
-      const { data, error } = await TZ.db.rpc('place_order', { p: { items: items(), name: f.name.value, phone: f.phone.value, governorate: f.gov.value, city: f.city.value, address: f.address.value, notes: f.notes.value, coupon, idempotency_key: key, utm: TZ.utm() } });
+      const { data, error } = await TZ.db.rpc('place_order', { p: { items: items(), name: f.name.value, phone: f.phone.value, phone2: f.phone2.value, governorate: f.gov.value, city: f.city.value, address: f.address.value, notes: f.notes.value, coupon, idempotency_key: key, utm: TZ.utm() } });
       if (error) { $('#po').disabled = false; return msg(m, errText(error), 'err'); }
       localStorage.removeItem('tz_idem'); TZ.cart.clear();
       TZ.track('Purchase', { value: +data.total, fb: { value: +data.total, currency: 'EGP' } });
