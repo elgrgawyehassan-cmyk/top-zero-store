@@ -79,7 +79,7 @@
 
   /* ---------- TABS ---------- */
   const TABS = [
-    ['dashboard', 'لوحة الإحصائيات', null], ['orders', 'الطلبات', ['manager', 'orders']], ['products', 'المنتجات', ['manager', 'content']], ['categories', 'التصنيفات', ['manager', 'content']],
+    ['home', 'الرئيسية', null], ['dashboard', 'لوحة الإحصائيات', null], ['orders', 'الطلبات', ['manager', 'orders']], ['products', 'المنتجات', ['manager', 'content']], ['categories', 'التصنيفات', ['manager', 'content']],
     ['inventory', 'المخزون', ['manager', 'inventory']], ['warehouses', 'المخازن والفروع', ['manager']], ['customers', 'العملاء', ['manager', 'orders']], ['coupons', 'الكوبونات والعروض', ['manager']],
     ['shipping', 'الشحن', ['manager']], ['reviews', 'التقييمات', ['manager', 'content']], ['homepage', 'محتوى الصفحة الرئيسية', ['manager', 'content']], ['chats', 'خدمة العملاء والمحادثات', ['manager', 'orders', 'content']],
     ['assistant', 'مساعد الإدارة الذكي', null], ['whatsapp', 'إعدادات واتساب', ['manager', 'orders']], ['reports', 'التقارير', ['manager']], ['settings', 'إعدادات المتجر', ['manager', 'content']],
@@ -88,6 +88,19 @@
   const ICO = { dashboard: '📊', orders: '🧾', products: '👕', inventory: '📦', warehouses: '🏬', shipping: '🚚', reviews: '⭐', categories: '🗂', coupons: '🏷', customers: '👥', chats: '💬', assistant: '🤖', whatsapp: '📱', users: '🔑', audit: '📜', settings: '⚙️', homepage: '🏠', reports: '📈', home: '🏠', banners: '🖼', pages: '📄', automation: '⚡' };
   const allowed = (r) => !r || role === 'owner' || r.includes(role);
   const V = {};
+
+  const TILE = { dashboard: 'li', orders: 'li', products: 'li' };
+  V.home = async (view) => {
+    const tabs = TABS.filter((t) => t[0] !== 'home' && allowed(t[2])); const canO = allowed(['manager', 'orders']);
+    view.innerHTML = `<div class="hm"><div class="hsum" id="hs"></div><div class="tiles">${tabs.map((t) => `<a class="tile" href="#${t[0]}" data-tile="${t[0]}"><span class="ti">${ICO[t[0]] || '•'}</span><b>${esc(t[1])}</b><em class="tb" hidden></em></a>`).join('')}</div></div>`;
+    if (!canO) return;
+    try { const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+      const [np, td] = await Promise.all([sb.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'pending'), sb.from('orders').select('total,status').gte('created_at', d0.toISOString())]);
+      const rows = (td.data || []), sales = rows.filter((x) => !['cancelled', 'returned'].includes(x.status)).reduce((a, x) => a + Number(x.total || 0), 0), pend = np.count || 0;
+      $('#hs').innerHTML = `<a class="sc" href="#orders"><small>طلبات جديدة</small><b>${pend}</b></a><div class="sc"><small>مبيعات اليوم</small><b>${money(sales)}</b></div><div class="sc"><small>طلبات اليوم</small><b>${rows.length}</b></div>`;
+      const bd = $('[data-tile="orders"] .tb', view); if (bd && pend) { bd.textContent = pend; bd.hidden = false; }
+    } catch (e) { console.warn('home summary', e); }
+  };
 
   V.dashboard = async (view) => {
     const s = await rpc('stats_summary', { p_days: 30 }); if (!s || s === true) { view.innerHTML = '<div class="pnl">لا توجد صلاحية لعرض الإحصائيات.</div>'; return; }
@@ -370,11 +383,11 @@
 
   /* ---------- SHELL ---------- */
   async function shell() {
-    const nav = TABS.filter((t) => allowed(t[2])); const cur = () => (location.hash.slice(1) || 'dashboard');
-    root.innerHTML = `<div class="lay"><aside class="sb" id="sb"><h3><img src="../assets/logo.svg" alt="">TOP ZERO</h3>${nav.map((t) => `<a data-t="${t[0]}" href="#${t[0]}"><i>${ICO[t[0]] || '•'}</i><span>${t[1]}</span></a>`).join('')}<hr style="border-color:#222"><a id="lo">تسجيل الخروج (${esc(me.email)} - ${ROLES[role]})</a></aside><div class="ov" id="ov"></div><main class="mn"><div class="mtop"><button class="mbtn" id="mb" aria-label="القائمة">☰</button><b id="mt">TOP ZERO</b></div><div id="vw"></div></main></div>`;
+    const nav = TABS.filter((t) => allowed(t[2])); const cur = () => (location.hash.slice(1) || 'home');
+    root.innerHTML = `<div class="lay"><aside class="sb" id="sb"><h3><img src="../assets/logo.svg" alt="">TOP ZERO</h3>${nav.map((t) => `<a data-t="${t[0]}" href="#${t[0]}"><i>${ICO[t[0]] || '•'}</i><span>${t[1]}</span></a>`).join('')}<hr style="border-color:#222"><a id="lo">تسجيل الخروج (${esc(me.email)} - ${ROLES[role]})</a></aside><div class="ov" id="ov"></div><main class="mn"><div class="mtop"><button class="mbtn" id="mb" aria-label="القائمة">☰</button><b id="mt">TOP ZERO</b></div><a class="bkh" id="bkh" href="#home" hidden>← الرئيسية</a><div id="vw"></div></main></div>`;
     const sbx = $('#sb'), ovx = $('#ov'); const setOpen = (o) => { sbx.classList.toggle('open', o); ovx.classList.toggle('on', o); }; $('#mb').onclick = () => setOpen(!sbx.classList.contains('open')); ovx.onclick = () => setOpen(false); sbx.addEventListener('click', (e) => { if (e.target.closest('a')) setOpen(false); });
     $('#lo').onclick = async () => { await sb.auth.signOut(); location.reload(); };
-    const go = async () => { const k = cur(); const t = nav.find((x) => x[0] === k) || nav[0]; $$('.sb a[data-t]').forEach((a) => a.classList.toggle('on', a.dataset.t === t[0])); $('#sb').classList.remove('open'); $('#ov').classList.remove('on'); $('#mt').textContent = t[1]; window.scrollTo(0, 0); if (chan && t[0] !== 'chats') { sb.removeChannel(chan); chan = null; } const v = $('#vw'); v.innerHTML = '<p class="mut">جاري التحميل...</p>'; try { await V[t[0]](v); } catch (e) { fail(e); } };
+    const go = async () => { const k = cur(); const t = nav.find((x) => x[0] === k) || nav[0]; $$('.sb a[data-t]').forEach((a) => a.classList.toggle('on', a.dataset.t === t[0])); $('#sb').classList.remove('open'); $('#ov').classList.remove('on'); $('#mt').textContent = t[1]; $('#bkh').hidden = t[0] === 'home'; window.scrollTo(0, 0); if (chan && t[0] !== 'chats') { sb.removeChannel(chan); chan = null; } const v = $('#vw'); v.innerHTML = '<p class="mut">جاري التحميل...</p>'; try { await V[t[0]](v); } catch (e) { fail(e); } };
     window.onhashchange = go; go();
   }
   function loginView(msg2) {
