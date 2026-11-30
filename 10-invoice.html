@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>فاتورة</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+<style>body{font-family:Cairo,sans-serif;margin:0;color:#000}.a4{width:210mm;min-height:297mm;margin:0 auto;padding:16mm;box-sizing:border-box}.rc{width:80mm;margin:0 auto;padding:4mm;font-size:12px}
+h1{margin:0}table{width:100%;border-collapse:collapse;margin:12px 0}th,td{border-bottom:1px solid #ccc;padding:6px;text-align:start}th{background:#f3f3f3}.hd{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:8px}.hd img{height:50px;border-radius:6px}.tot{text-align:end;line-height:1.9}.np{position:fixed;top:8px;inset-inline-start:8px}@media print{.np{display:none}@page{margin:0}}.rc table{font-size:11px}</style></head>
+<body><button class="np" onclick="print()">طباعة</button><div id="v">جاري التحميل...</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="js/config.js"></script>
+<script>
+(async()=>{const C=TZ_CONFIG,q=new URLSearchParams(location.search),v=document.getElementById('v');
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),m=n=>Number(n).toLocaleString('ar-EG')+' ج.م';
+if(!window.supabase||!C.SUPABASE_URL){v.textContent='غير متصل بقاعدة البيانات';return}
+const sb=supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY);
+const {data:o,error}=await sb.from('orders').select('*, order_items(*)').eq('id',q.get('o')).maybeSingle();
+if(error||!o){v.textContent='سجل الدخول من لوحة التحكم أولاً (نفس المتصفح) أو الطلب غير موجود';return}
+const st=(await sb.from('settings').select('value').eq('key','store').maybeSingle()).data;const s=(st&&st.value)||{};
+const rc=q.get('f')==='receipt';
+v.innerHTML=`<div class="${rc?'rc':'a4'}"><div class="hd"><div><h1>${e(s.name_en||'TOP ZERO')}</h1><small>${e(s.tagline_ar||'')} | ${e(s.email||'')} | ${e(s.whatsapp||'')}</small></div><img src="${C.LOGO||'assets/logo.svg'}"></div>
+<p><b>فاتورة رقم #${o.order_no}</b><br>التاريخ: ${new Date(o.created_at).toLocaleString('ar-EG')}<br>العميل: ${e(o.customer_name)} - ${e(o.phone)}<br>العنوان: ${e(o.governorate)} ${e(o.city||'')} ${e(o.address)}</p>
+<table><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>${o.order_items.map(i=>`<tr><td>${e(i.name)}<br><small>${e(i.color)} / ${e(i.size)}</small></td><td>${i.qty}</td><td>${m(i.unit_price)}</td><td>${m(i.unit_price*i.qty)}</td></tr>`).join('')}</table>
+<div class="tot">المنتجات: ${m(o.subtotal)}<br>الخصم${o.coupon_code?' ('+e(o.coupon_code)+')':''}: ${m(o.discount)}<br>الشحن: ${m(o.shipping)}<br><b style="font-size:1.2em">الإجمالي: ${m(o.total)}</b><br>الدفع: عند الاستلام</div><p style="text-align:center;margin-top:20px">شكراً لتسوقك من TOP ZERO</p></div>`;
+})();
+</script></body></html>
