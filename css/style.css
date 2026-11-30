@@ -75,7 +75,11 @@ select,input,textarea{border:1px solid var(--line);border-radius:10px;padding:9p
 footer{background:#0b0b0b}
 @media(max-width:600px){
 .cookie{padding:10px 12px;font-size:13px}.cookie .wrap{gap:8px}
-body:has(.cookie.open) .fab{bottom:132px}body:has(.cookie.open) .chat{bottom:204px}
+body:has(.sticky-buy) .fab{bottom:84px}body:has(.sticky-buy) .chat{bottom:156px}body:has(.cookie.open) .fab{bottom:132px}body:has(.cookie.open) .chat{bottom:204px}
 .fab button,.fab a{width:50px;height:50px}
+.two{grid-template-columns:minmax(0,1fr)!important}.two>*{min-width:0}.box{overflow-x:auto}.box .tbl td{padding:8px 5px}.box .tbl td:first-child img{width:48px!important;height:60px!important}body{padding-bottom:84px}
 .hero{min-height:300px;border-radius:20px}.hero .in{padding:28px 22px}
 }
+
+.sticky-buy .btn,.sticky-buy .btn.red{background:var(--lime);color:#0b0b0b;border-color:#0b0b0b}
+.fab button{border:2px solid #fff}
