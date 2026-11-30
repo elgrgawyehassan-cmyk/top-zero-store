@@ -236,7 +236,7 @@
   /* ---------- WHATSAPP (manual send with prefilled message; official API can be added later) ---------- */
   let WA = null;
   const waPhone = (p) => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('0')) d = '20' + d.slice(1); return d; };
-  const waText = (tpl, o) => (tpl.ar || '').replace(/\{(\w+)\}/g, (_, k) => ({ name: o.customer_name, order_no: o.order_no, total: o.total }[k] ?? ''));
+  const waText = (tpl, o) => (tpl.ar || '').replace(/\{(\w+)\}/g, (_, k) => ({ name: o.customer_name, order_no: o.order_no, total: o.total, phone: o.phone, gov: o.governorate, address: o.address, items: (o.order_items || []).map((i) => `${i.name} ${i.color && i.color !== '-' ? i.color : ''} ${i.size && i.size !== '-' ? i.size : ''} x${i.qty}`.replace(/\s+/g, ' ')).join('، ') }[k] ?? ''));
   async function loadWA() { const r = await sb.from('settings').select('value').eq('key', 'whatsapp').maybeSingle(); WA = (r.data && r.data.value) || { enabled: true, templates: {} }; return WA; }
   const WEV = { order_confirm: 'تأكيد الطلب', processing: 'بدء التجهيز', shipped: 'الشحن', delivered: 'التسليم', cancelled: 'الإلغاء', support: 'استلام طلب دعم' };
 
@@ -246,14 +246,15 @@
     const rows = r.data.map((o) => ({ ...o, items_n: o.order_items.reduce((a, b) => a + b.qty, 0), no: String(o.order_no) }));
     view.innerHTML = `<div class="tt"><h1>الطلبات</h1></div><div class="pnl" id="tb"></div>`;
     dtable($('#tb'), { rows, searchKeys: ['no', 'customer_name', 'phone'], filters: [{ k: 'status', l: 'كل الحالات', opts: Object.entries(ST) }], onRow: open,
-      cols: [{ k: 'order_no', l: 'رقم' , f: (o) => '#' + o.order_no }, { k: 'created_at', l: 'التاريخ', f: (o) => dt(o.created_at) }, { k: 'customer_name', l: 'العميل' }, { k: 'phone', l: 'الهاتف' }, { k: 'governorate', l: 'المحافظة' }, { k: 'items_n', l: 'قطع' }, { k: 'total', l: 'الإجمالي', f: (o) => money(o.total) }, { k: 'status', l: 'الحالة', f: (o) => pill(ST, o.status) }] });
+      cols: [{ k: 'order_no', l: 'رقم' , f: (o) => '#' + o.order_no }, { k: 'x', l: 'سريع', f: (o) => `<span class="qa"><button class="btn sm" data-qwa="${o.id}" style="background:#25d366;border-color:#25d366" title="رسالة تأكيد واتساب">واتساب</button><a class="btn sm o" data-qin="1" target="_blank" href="../invoice.html?o=${o.id}&f=a4">فاتورة</a></span>` }, { k: 'created_at', l: 'التاريخ', f: (o) => dt(o.created_at) }, { k: 'customer_name', l: 'العميل' }, { k: 'phone', l: 'الهاتف' }, { k: 'governorate', l: 'المحافظة' }, { k: 'items_n', l: 'قطع' }, { k: 'total', l: 'الإجمالي', f: (o) => money(o.total) }, { k: 'status', l: 'الحالة', f: (o) => pill(ST, o.status) }] });
+    view.addEventListener('click', async (e) => { const b = e.target.closest('[data-qwa]'), a = e.target.closest('[data-qin]'); if (a) { e.stopPropagation(); return; } if (!b) return; e.stopPropagation(); const o = rows.find((x) => x.id === b.dataset.qwa); const tpl = (WA.templates || {}).order_confirm; if (!WA.enabled || !tpl || !tpl.on) return toast('رسالة التأكيد متوقفة من إعدادات واتساب', true); const text = waText(tpl, o); window.open(`https://wa.me/${waPhone(o.phone)}?text=${encodeURIComponent(text)}`, '_blank'); await sb.from('wa_log').insert({ order_id: o.id, phone: waPhone(o.phone), event: 'order_confirm', body: text, mode: 'manual', status: 'opened', actor: me.id }); }, true);
     async function open(o) {
       const h = await sb.from('order_status_log').select('*').eq('order_id', o.id).order('at');
       const m = modal(`<h2>طلب #${o.order_no} ${pill(ST, o.status)}</h2><p><b>${esc(o.customer_name)}</b> - ${esc(o.phone)}<br>${esc(o.governorate)} - ${esc(o.city || '')} - ${esc(o.address)}<br><small class="mut">${esc(o.notes || '')}</small></p>
         ${tbl(['المنتج', 'اللون', 'المقاس', 'الكمية', 'السعر', 'الإجمالي'], o.order_items.map((i) => [i.name, i.color, i.size, i.qty, money(i.unit_price), money(i.unit_price * i.qty)]))}
         <p>المنتجات: ${money(o.subtotal)} | الخصم${o.coupon_code ? ' (' + esc(o.coupon_code) + ')' : ''}: ${money(o.discount)} | الشحن: ${money(o.shipping)} | <b>الإجمالي: ${money(o.total)}</b> | الدفع: عند الاستلام</p>
         <div class="toolbar"><select id="ns">${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`).join('')}</select><input id="nn" placeholder="ملاحظة (اختياري)"><button class="btn sm" id="us">تغيير الحالة</button></div>
-        <div class="toolbar"><a class="btn sm o" target="_blank" href="../invoice.html?o=${o.id}&f=a4">طباعة فاتورة A4</a><a class="btn sm o" target="_blank" href="../invoice.html?o=${o.id}&f=receipt">إيصال صغير</a><select id="wt">${Object.entries(WEV).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><button class="btn sm" id="wsend" style="background:#25d366;border-color:#25d366">واتساب للعميل</button></div>
+        <div class="toolbar"><a class="btn sm o" target="_blank" href="../invoice.html?o=${o.id}&f=a4">فاتورة A4 (تعديل وطباعة)</a><a class="btn sm o" target="_blank" href="../invoice.html?o=${o.id}&f=receipt">إيصال صغير (تعديل وطباعة)</a><select id="wt">${Object.entries(WEV).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><button class="btn sm" id="wsend" style="background:#25d366;border-color:#25d366">واتساب للعميل</button></div>
         <h3>سجل الحالات</h3>${tbl(['الوقت', 'من', 'إلى', 'بواسطة', 'ملاحظة'], (h.data || []).map((x) => [dt(x.at), ST[x.from_status] || '', ST[x.to_status], x.actor_email || 'النظام', x.note || '']))}
         <p><button class="btn o" id="cx">إغلاق</button></p>`);
       $('#cx', m).onclick = m.close;
@@ -288,6 +289,15 @@
     const FM = [{ k: 'pixel_enabled', l: 'تشغيل Meta Pixel (بعد موافقة العميل على الكوكيز فقط)', t: 'checkbox' }, { k: 'pixel_id', l: 'Pixel ID' }];
     const FA = [{ k: 'automation_enabled', l: 'مفتاح الأتمتة الرئيسي (يوقف كل الذكاء الاصطناعي لو أُغلق)', t: 'checkbox' }, { k: 'ai_agent_enabled', l: 'تشغيل مساعد الإدارة الذكي', t: 'checkbox' }, { k: 'support_bot_enabled', l: 'تشغيل بوت خدمة العملاء', t: 'checkbox' }];
     view.innerHTML = `<div class="tt"><h1>إعدادات المتجر</h1></div><div class="pnl"><h3>بيانات المتجر</h3>${formHTML(FS, st)}<p><button class="btn" id="s1">حفظ</button></p></div><div class="pnl"><h3>Meta Pixel</h3>${formHTML(FM, me2)}<p class="mut">Conversions API وكتالوج المنتجات غير مفعّلين في هذه النسخة (راجع README).</p><p><button class="btn" id="s2">حفظ</button></p></div><div class="pnl"><h3>مفاتيح الأتمتة والذكاء الاصطناعي</h3>${formHTML(FA, { automation_enabled: true, ai_agent_enabled: true, support_bot_enabled: true, ...au })}<p><button class="btn" id="s3">حفظ</button></p></div>`;
+    if (allowed(['manager'])) {
+      const tg = await getSet('private_telegram'); const box = document.createElement('div'); box.className = 'pnl';
+      box.innerHTML = `<h3>إشعار تليجرام بالطلبات الجديدة</h3><p class="mut">1) افتح @BotFather في تليجرام وابعت /newbot واختار اسم، وانسخ التوكن اللي هيبعتهولك. 2) افتح البوت الجديد واضغط Start. 3) الصق التوكن هنا واضغط "ابحث عن محادثتي" ثم "رسالة تجربة" ثم حفظ. التوكن بيتخزن في قاعدة بياناتك أنت بس (للمالك والمدير فقط).</p><label class="ck" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tge" ${tg.enabled ? 'checked' : ''}> تشغيل الإشعار</label><label style="display:block;margin:10px 0">توكن البوت<input style="display:block;width:100%;margin-top:4px" id="tgt" type="password" autocomplete="off" value="${esc(tg.token || '')}" placeholder="123456:ABC..."></label><label style="display:block;margin:10px 0">Chat ID<input style="display:block;width:100%;margin-top:4px" id="tgc" value="${esc(tg.chat_id || '')}" inputmode="numeric"></label><div class="toolbar"><button class="btn sm o" id="tgf">ابحث عن محادثتي</button><button class="btn sm o" id="tgx">رسالة تجربة</button><button class="btn sm" id="tgs">حفظ</button></div><div id="tgm" class="mut"></div>`;
+      view.appendChild(box); const say = (t, e) => { $('#tgm').innerHTML = `<div class="msg ${e ? 'err' : ''}">${esc(t)}</div>`; };
+      const api = async (m, body) => { const t = $('#tgt').value.trim(); if (!t) { say('الصق التوكن الأول', true); return null; } try { const r = await fetch(`https://api.telegram.org/bot${t}/${m}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); const j = await r.json(); if (!j.ok) { say('تليجرام رفض: ' + (j.description || ''), true); return null; } return j.result; } catch (e) { say('تعذر الاتصال بتليجرام', true); return null; } };
+      $('#tgf').onclick = async () => { const r = await api('getUpdates'); if (!r) return; const m = r.map((u) => (u.message || u.channel_post || {}).chat).filter(Boolean).pop(); if (!m) return say('مفيش رسائل. افتح البوت في تليجرام واضغط Start وابعت أي كلمة، وبعدين جرب تاني.', true); $('#tgc').value = m.id; say('تم العثور على المحادثة: ' + (m.first_name || m.title || m.id)); };
+      $('#tgx').onclick = async () => { const c = $('#tgc').value.trim(); if (!c) return say('ابحث عن المحادثة الأول', true); const r = await api('sendMessage', { chat_id: c, text: '✅ TOP ZERO: الإشعارات شغالة. هتوصلك هنا رسالة عند كل طلب جديد.' }); if (r) say('اتبعتت رسالة تجربة، شوف تليجرام'); };
+      $('#tgs').onclick = () => putSet('private_telegram', { enabled: $('#tge').checked, token: $('#tgt').value.trim(), chat_id: $('#tgc').value.trim() });
+    }
     $('#s1').onclick = () => putSet('store', { ...st, ...readForm(FS, view) }); $('#s2').onclick = () => putSet('meta', { ...me2, ...readForm(FM, view) }); $('#s3').onclick = () => putSet('automation', { ...au, ...readForm(FA, view) });
   };
   V.homepage = async (view) => {
@@ -307,7 +317,7 @@
     const w = await loadWA(); w.templates = w.templates || {};
     const logs = await sb.from('wa_log').select('*').order('at', { ascending: false }).limit(100);
     const sample = { customer_name: 'أحمد', order_no: 5100, total: 650 };
-    view.innerHTML = `<div class="tt"><h1>إعدادات واتساب</h1></div><div class="pnl"><div class="msg">الوضع الحالي: <b>إرسال يدوي</b>. الزر في صفحة الطلب يفتح واتساب برسالة جاهزة وأنت تضغط إرسال. الإرسال التلقائي الكامل يحتاج WhatsApp Business API الرسمي (مدفوع حسب الرسائل) وغير مفعّل. راجع README.</div><label class="ck"><input type="checkbox" id="we" ${w.enabled ? 'checked' : ''}> تفعيل رسائل واتساب (مفتاح رئيسي)</label></div>${Object.entries(WEV).map(([k, l]) => { const t = w.templates[k] || { on: true, ar: '', en: '' }; return `<div class="pnl"><label class="ck"><input type="checkbox" data-on="${k}" ${t.on ? 'checked' : ''}> <b>${l}</b></label><label>النص (عربي) - المتغيرات: {name} {order_no} {total}<textarea data-t="${k}">${esc(t.ar)}</textarea></label><label>English<textarea data-te="${k}">${esc(t.en)}</textarea></label><p class="mut">معاينة: ${esc(waText(t, sample))}</p></div>`; }).join('')}<p><button class="btn" id="sv">حفظ</button></p><div class="pnl"><h3>سجل الإرسال</h3>${tbl(['الوقت', 'الهاتف', 'الحدث', 'الوضع', 'الحالة'], (logs.data || []).map((x) => [dt(x.at), x.phone, WEV[x.event] || x.event, x.mode === 'manual' ? 'يدوي' : 'API', x.status === 'opened' ? 'تم فتح واتساب' : x.status]))}</div>`;
+    view.innerHTML = `<div class="tt"><h1>إعدادات واتساب</h1></div><div class="pnl"><div class="msg">الوضع الحالي: <b>إرسال يدوي</b>. الزر في صفحة الطلب يفتح واتساب برسالة جاهزة وأنت تضغط إرسال. الإرسال التلقائي الكامل يحتاج WhatsApp Business API الرسمي (مدفوع حسب الرسائل) وغير مفعّل. راجع README.</div><label class="ck"><input type="checkbox" id="we" ${w.enabled ? 'checked' : ''}> تفعيل رسائل واتساب (مفتاح رئيسي)</label></div>${Object.entries(WEV).map(([k, l]) => { const t = w.templates[k] || { on: true, ar: '', en: '' }; return `<div class="pnl"><label class="ck"><input type="checkbox" data-on="${k}" ${t.on ? 'checked' : ''}> <b>${l}</b></label><label>النص (عربي) - المتغيرات: {name} {order_no} {total} {items} {gov} {address}<textarea data-t="${k}">${esc(t.ar)}</textarea></label><label>English<textarea data-te="${k}">${esc(t.en)}</textarea></label><p class="mut">معاينة: ${esc(waText(t, sample))}</p></div>`; }).join('')}<p><button class="btn" id="sv">حفظ</button></p><div class="pnl"><h3>سجل الإرسال</h3>${tbl(['الوقت', 'الهاتف', 'الحدث', 'الوضع', 'الحالة'], (logs.data || []).map((x) => [dt(x.at), x.phone, WEV[x.event] || x.event, x.mode === 'manual' ? 'يدوي' : 'API', x.status === 'opened' ? 'تم فتح واتساب' : x.status]))}</div>`;
     $('#sv').onclick = () => { const t = {}; Object.keys(WEV).forEach((k) => (t[k] = { on: $(`[data-on="${k}"]`).checked, ar: $(`[data-t="${k}"]`).value, en: $(`[data-te="${k}"]`).value })); putSet('whatsapp', { ...w, enabled: $('#we').checked, mode: 'manual', templates: t }); };
   };
 
@@ -381,6 +391,34 @@
     dtable($('#tb'), { rows, per: 30, searchKeys: ['action', 'actor_email', 'entity', 'd'], filters: [{ k: 'source', l: 'كل المصادر', opts: [['panel', 'لوحة التحكم'], ['ai', 'المساعد الذكي'], ['system', 'النظام']] }], cols: [{ k: 'at', l: 'الوقت', f: (x) => dt(x.at) }, { k: 'actor_email', l: 'المسؤول', f: (x) => esc(x.actor_email || 'النظام') }, { k: 'source', l: 'المصدر' }, { k: 'action', l: 'الإجراء' }, { k: 'entity_id', l: 'المعرف', f: (x) => esc((x.entity_id || '').slice(0, 8)) }, { k: 'd', l: 'تفاصيل', s: false, f: (x) => `<small>${esc(x.d)}</small>` }] });
   };
 
+
+  /* ---------- NEW ORDER ALERTS (badge + sound + browser notification) ---------- */
+  function startAlerts() {
+    if (!allowed(['manager', 'orders'])) return;
+    let last = null, ctx = null; const snd = () => localStorage.getItem('tz_snd') !== '0';
+    const unlock = () => { try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); } catch (e) {} };
+    document.addEventListener('pointerdown', unlock, { once: false });
+    const beep = () => { if (!snd()) return; unlock(); if (!ctx) return; [[880, 0], [1175, 0.18], [1568, 0.36]].forEach(([f, t]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.35, ctx.currentTime + t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.22); o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.25); }); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); };
+    const bell = document.createElement('button'); bell.id = 'bell'; bell.className = 'bell'; bell.type = 'button'; const paint = () => { bell.textContent = snd() ? '🔔' : '🔕'; bell.title = snd() ? 'صوت التنبيه شغال' : 'صوت التنبيه متوقف'; }; paint();
+    bell.onclick = () => { localStorage.setItem('tz_snd', snd() ? '0' : '1'); paint(); unlock(); if (snd()) { beep(); if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } };
+    const mt = document.querySelector('.mtop'); if (mt) mt.appendChild(bell); const sbn = document.querySelector('#sb h3'); if (sbn) sbn.appendChild(bell.cloneNode(true)).onclick = bell.onclick;
+    const tick = async () => {
+      const r = await sb.from('orders').select('order_no,customer_name,total,status').order('order_no', { ascending: false }).limit(15); if (r.error) return;
+      const np = r.data.filter((o) => o.status === 'pending').length; const mx = r.data[0] ? r.data[0].order_no : 0;
+      const fresh = last === null ? [] : r.data.filter((o) => o.order_no > last);
+      last = Math.max(last || 0, mx);
+      document.title = (np ? '(' + np + ') ' : '') + 'TOP ZERO | لوحة التحكم';
+      const a = document.querySelector('#sb a[data-t="orders"]'); if (a) { let b = a.querySelector('.nb'); if (!b) { b = document.createElement('b'); b.className = 'nb'; a.appendChild(b); } b.textContent = np || ''; b.hidden = !np; }
+      const tb = document.querySelector('[data-tile="orders"] .tb'); if (tb) { tb.textContent = np || ''; tb.hidden = !np; }
+      if (fresh.length) {
+        fresh.forEach((o) => toast('🛒 طلب جديد #' + o.order_no + ' - ' + o.customer_name + ' - ' + money(o.total)));
+        beep(); if ('Notification' in window && Notification.permission === 'granted' && document.hidden) new Notification('طلب جديد #' + fresh[0].order_no, { body: fresh[0].customer_name + ' - ' + money(fresh[0].total), icon: '../assets/logo.svg' });
+        if (!document.querySelector('.mdl') && ['orders', 'home', ''].includes(location.hash.slice(1))) window.dispatchEvent(new HashChangeEvent('hashchange'));
+      }
+    };
+    tick(); setInterval(tick, 20000);
+  }
+
   /* ---------- SHELL ---------- */
   async function shell() {
     const nav = TABS.filter((t) => allowed(t[2])); const cur = () => (location.hash.slice(1) || 'home');
@@ -388,7 +426,7 @@
     const sbx = $('#sb'), ovx = $('#ov'); const setOpen = (o) => { sbx.classList.toggle('open', o); ovx.classList.toggle('on', o); }; $('#mb').onclick = () => setOpen(!sbx.classList.contains('open')); ovx.onclick = () => setOpen(false); sbx.addEventListener('click', (e) => { if (e.target.closest('a')) setOpen(false); });
     $('#lo').onclick = async () => { await sb.auth.signOut(); location.reload(); };
     const go = async () => { const k = cur(); const t = nav.find((x) => x[0] === k) || nav[0]; $$('.sb a[data-t]').forEach((a) => a.classList.toggle('on', a.dataset.t === t[0])); $('#sb').classList.remove('open'); $('#ov').classList.remove('on'); $('#mt').textContent = t[1]; $('#bkh').hidden = t[0] === 'home'; window.scrollTo(0, 0); if (chan && t[0] !== 'chats') { sb.removeChannel(chan); chan = null; } const v = $('#vw'); v.innerHTML = '<p class="mut">جاري التحميل...</p>'; try { await V[t[0]](v); } catch (e) { fail(e); } };
-    window.onhashchange = go; go();
+    window.onhashchange = go; go(); startAlerts();
   }
   function loginView(msg2) {
     root.innerHTML = `<div class="login"><h2 style="margin-top:0">لوحة تحكم TOP ZERO</h2><form class="f" id="lf"><input type="email" id="le" placeholder="الإيميل" required><input type="password" id="lp" placeholder="كلمة المرور" required><div id="lm">${msg2 ? `<div class="msg err">${esc(msg2)}</div>` : ''}</div><button class="btn block">دخول</button></form><p class="mut c" style="font-size:12px">هذه الصفحة للمسؤولين فقط. الدخول بإيميل وكلمة مرور.</p></div>`;
