@@ -448,7 +448,7 @@
   }
 
   /* ---------- VIEW-ONLY LOCK (server RLS is the real guard; this hides the controls) ---------- */
-  (() => { const keep = (e) => e.closest('.toolbar,#sb,.mtop,.pager') || e.matches('#pp,#pn,#cx,[data-keep]') || /^(إغلاق|إلغاء|✕|×|طباعة)/.test(e.textContent.trim());
+  (() => { const keep = (e) => (!e.closest('.mdl') && e.closest('.toolbar,#sb,.mtop,.pager')) || e.matches('#pp,#pn,#cx,[data-keep]') || /^(إغلاق|إلغاء|✕|×|طباعة|فاتورة|إيصال)/.test(e.textContent.trim());
     const lock = (n) => { if (!window.__ro || n.nodeType !== 1) return; n.querySelectorAll('button,input,select,textarea').forEach((e) => { if (keep(e)) return; if (e.tagName === 'BUTTON') e.style.display = 'none'; else e.disabled = true; }); if (n.matches && n.matches('button') && !keep(n)) n.style.display = 'none'; };
     new MutationObserver((ms) => { ms.forEach((m) => m.addedNodes.forEach(lock)); const v = document.getElementById('vw'); if (v && window.__ro && !document.getElementById('rob')) { const b = document.createElement('div'); b.id = 'rob'; b.className = 'msg'; b.textContent = 'وضع المشاهدة فقط: مسموحلك تشوف القسم ده بس بدون تعديل.'; v.prepend(b); } if (!window.__ro) { const b = document.getElementById('rob'); if (b) b.remove(); } }).observe(document.body, { childList: true, subtree: true }); })();
 
