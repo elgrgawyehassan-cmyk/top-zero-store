@@ -2,8 +2,8 @@
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>فاتورة</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
 <style>body{font-family:Cairo,sans-serif;margin:0;color:#000}.a4{width:210mm;min-height:297mm;margin:0 auto;padding:16mm;box-sizing:border-box}.rc{width:80mm;margin:0 auto;padding:4mm;font-size:12px}
-h1{margin:0}table{width:100%;border-collapse:collapse;margin:12px 0}th,td{border-bottom:1px solid #ccc;padding:6px;text-align:start}th{background:#f3f3f3}.hd{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:8px}.hd img{height:50px;border-radius:6px}.tot{text-align:end;line-height:1.9}.np{position:fixed;top:8px;inset-inline-start:8px}@media print{.np{display:none}@page{margin:0}}.rc table{font-size:11px}</style></head>
-<body><button class="np" onclick="print()">طباعة</button><div id="v">جاري التحميل...</div>
+h1{margin:0}table{width:100%;border-collapse:collapse;margin:12px 0}th,td{border-bottom:1px solid #ccc;padding:6px;text-align:start}th{background:#f3f3f3}.hd{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:8px}.hd img{height:50px;border-radius:6px}.tot{text-align:end;line-height:1.9}.np{position:fixed;top:8px;inset-inline-start:8px;z-index:9;background:#fff;padding:6px;border-radius:10px;box-shadow:0 2px 10px #0003}.np button{font:inherit;padding:8px 14px;border:1px solid #000;border-radius:99px;background:#b8f43c;font-weight:700}.ed [contenteditable]{outline:1px dashed #6a9c00;background:#f7ffe0;min-width:20px;display:inline-block}.ed .num{min-width:50px}.nt{margin-top:12px;border:1px solid #ddd;padding:8px;min-height:20px}.nt:empty:before{content:attr(data-ph);color:#999}@media print{.nt:empty{display:none}.ed [contenteditable]{outline:0;background:none}}@media print{.np{display:none}@page{margin:0}}.rc table{font-size:11px}@media screen and (max-width:820px){.a4{width:100%;min-height:0;padding:96px 12px 12px}.rc{width:100%}.np{inset-inline:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}#hint{font-size:11px;width:100%;line-height:1.4}table{font-size:13px}th,td{padding:4px}}@media print{.a4{width:210mm!important;padding:16mm!important}.rc{width:80mm!important}}</style></head>
+<body><div class="np"><button onclick="print()">🖨 طباعة</button> <button id="ted">✏️ تعديل</button> <span id="hint"></span></div><div id="v">جاري التحميل...</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="js/config.js"></script>
 <script>
 (async()=>{const C=TZ_CONFIG,q=new URLSearchParams(location.search),v=document.getElementById('v');
@@ -14,9 +14,19 @@ const {data:o,error}=await sb.from('orders').select('*, order_items(*)').eq('id'
 if(error||!o){v.textContent='سجل الدخول من لوحة التحكم أولاً (نفس المتصفح) أو الطلب غير موجود';return}
 const st=(await sb.from('settings').select('value').eq('key','store').maybeSingle()).data;const s=(st&&st.value)||{};
 const rc=q.get('f')==='receipt';
+const mm=n=>Number(n).toLocaleString('ar-EG')+' ج.م';
 v.innerHTML=`<div class="${rc?'rc':'a4'}"><div class="hd"><div><h1>${e(s.name_en||'TOP ZERO')}</h1><small>${e(s.tagline_ar||'')} | ${e(s.email||'')} | ${e(s.whatsapp||'')}</small></div><img src="${C.LOGO||'assets/logo.svg'}"></div>
-<p><b>فاتورة رقم #${o.order_no}</b><br>التاريخ: ${new Date(o.created_at).toLocaleString('ar-EG')}<br>العميل: ${e(o.customer_name)} - ${e(o.phone)}<br>العنوان: ${e(o.governorate)} ${e(o.city||'')} ${e(o.address)}</p>
-<table><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>${o.order_items.map(i=>`<tr><td>${e(i.name)}<br><small>${e(i.color)} / ${e(i.size)}</small></td><td>${i.qty}</td><td>${m(i.unit_price)}</td><td>${m(i.unit_price*i.qty)}</td></tr>`).join('')}</table>
-<div class="tot">المنتجات: ${m(o.subtotal)}<br>الخصم${o.coupon_code?' ('+e(o.coupon_code)+')':''}: ${m(o.discount)}<br>الشحن: ${m(o.shipping)}<br><b style="font-size:1.2em">الإجمالي: ${m(o.total)}</b><br>الدفع: عند الاستلام</div><p style="text-align:center;margin-top:20px">شكراً لتسوقك من TOP ZERO</p></div>`;
+<p><b>فاتورة رقم #<span class="c">${o.order_no}</span></b><br>التاريخ: <span class="c">${new Date(o.created_at).toLocaleString('ar-EG')}</span><br>العميل: <span class="c">${e(o.customer_name)}</span> - <span class="c">${e(o.phone)}</span><br>العنوان: <span class="c">${e(o.governorate)} ${e(o.city||'')} ${e(o.address)}</span></p>
+<table><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>${o.order_items.map(i=>`<tr class="ln"><td><span class="c">${e(i.name)}</span><br><small>${e(i.color)} / ${e(i.size)}</small></td><td><span class="c num q">${i.qty}</span></td><td><span class="c num p">${Number(i.unit_price)}</span></td><td class="lt"></td></tr>`).join('')}</table>
+<div class="tot">المنتجات: <span id="sb"></span><br>الخصم${o.coupon_code?' ('+e(o.coupon_code)+')':''}: <span class="c num" id="ds">${Number(o.discount)}</span><br>الشحن: <span class="c num" id="sh">${Number(o.shipping)}</span><br><b style="font-size:1.2em">الإجمالي: <span id="tt"></span></b><br>الدفع: عند الاستلام</div>
+<div class="nt c" data-ph="ملاحظة (اضغط تعديل ثم اكتب هنا)"></div>
+<p style="text-align:center;margin-top:20px"><span class="c">شكراً لتسوقك من TOP ZERO</span></p></div>`;
+const num=t=>{const x=String(t).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^0-9.\-]/g,'');return Number(x)||0};
+const calc=(fmt)=>{let sub=0;document.querySelectorAll('.ln').forEach(r=>{const l=num(r.querySelector('.q').textContent)*num(r.querySelector('.p').textContent);sub+=l;r.querySelector('.lt').textContent=mm(l)});
+document.getElementById('sb').textContent=mm(sub);document.getElementById('tt').textContent=mm(sub-num(document.getElementById('ds').textContent)+num(document.getElementById('sh').textContent));
+if(fmt)document.querySelectorAll('.num').forEach(x=>x.textContent=Number(num(x.textContent)).toLocaleString('ar-EG'))};
+calc(true);
+const root=document.body;document.getElementById('ted').onclick=function(){const on=!root.classList.contains('ed');root.classList.toggle('ed',on);document.querySelectorAll('.c, .nt').forEach(x=>x.contentEditable=on);this.textContent=on?'✅ تم':'✏️ تعديل';document.getElementById('hint').textContent=on?'عدّل أي خانة (السعر، الكمية، الخصم، الشحن، الاسم، ملاحظة) والإجمالي بيتحسب لوحده. التعديل للطباعة فقط ولا يغيّر الطلب.':'';if(!on)calc(true)};
+document.addEventListener('input',()=>calc(false));
 })();
 </script></body></html>
