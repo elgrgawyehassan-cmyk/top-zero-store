@@ -4,7 +4,7 @@
   var spl = document.getElementById('spl'), seen = false; try { seen = sessionStorage.getItem('tz_spl') === '1'; } catch (e) {}
   if (q.indexOf('splash=1') > -1) seen = false;
   if (RM || seen) { d.classList.add('nospl'); } else {
-    var hide = function () { if (!spl) return; spl.classList.add('out'); try { sessionStorage.setItem('tz_spl', '1'); } catch (e) {} setTimeout(function () { spl.remove(); }, 450); spl = null; };
+    var hide = function () { var sp = spl; if (!sp) return; spl = null; sp.classList.add('out'); try { sessionStorage.setItem('tz_spl', '1'); } catch (e) {} setTimeout(function () { sp.remove(); }, 450); };
     spl.addEventListener('click', hide); setTimeout(hide, 1400);
   }
   // 2) marquee strip after hero (text editable in admin: settings.store.marquee_ar / marquee_en)
