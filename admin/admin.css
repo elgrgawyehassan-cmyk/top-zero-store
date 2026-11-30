@@ -33,4 +33,9 @@ select,input,textarea{font-size:16px!important;min-height:46px}textarea{min-heig
 .mdl{padding:0;place-items:stretch}.mdl>div{border-radius:0;min-height:100%;padding:16px 14px 90px;width:100%}
 .sbar{position:fixed;inset-inline:0;bottom:0;background:#fff;padding:10px 14px;margin:0!important;border-top:1px solid var(--line);z-index:210}.sbar .btn{flex:1}
 #toast{inset-inline:12px;bottom:auto;top:12px;z-index:400}
+
+.fg>*{min-width:0}.fg input,.fg select,.fg textarea{width:100%;box-sizing:border-box}
+.mdl{display:block;overflow-x:hidden}.mdl>div{min-height:100vh;box-sizing:border-box;overflow-x:hidden}
+.mdl .tbl{display:block;overflow-x:auto}.mdl .tbl input{width:90px!important}
+.imgs div{width:calc(33% - 6px)}.imgs img{width:100%}
 }
