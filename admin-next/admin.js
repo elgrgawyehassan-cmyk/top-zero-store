@@ -244,7 +244,7 @@
   /* ---------- ORDERS ---------- */
   const nph = (p) => String(p || '').replace(/\D/g, '').slice(-10);
   const custOrders = (rows, ph) => { const k = nph(ph); return k.length >= 9 ? rows.filter((x) => nph(x.phone) === k) : []; };
-  const custBadge = (rows, ph) => { const n = custOrders(rows, ph).length; return n > 1 ? `<button type="button" class="btn sm" data-cust="${esc(nph(ph))}" style="background:#b8f43c;color:#000;border-color:#b8f43c;margin-inline-start:6px">عميل عائد ×${n}</button>` : ''; };
+  const custBadge = (rows, ph, min = 2) => { const n = custOrders(rows, ph).length; return n >= min ? `<button type="button" class="btn sm" data-cust="${esc(nph(ph))}" style="background:#b8f43c;color:#000;border-color:#b8f43c;margin-inline-start:6px">عميل عائد ×${n}</button>` : ''; };
   const custModal = (rows, k) => {
     const os = rows.filter((x) => nph(x.phone) === k).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)); if (!os.length) return;
     const valid = os.filter((x) => !['cancelled', 'returned'].includes(x.status)), life = valid.reduce((a, b) => a + +b.total, 0);
@@ -285,7 +285,7 @@
     const calc = () => { let sub = 0; $$('.mrow', m).forEach((d) => { const pd = prods.find((x) => x.id === d.querySelector('.pp').value); sub += pd.price * (+d.querySelector('.pq').value || 0); }); const sp = rates[$('#mg', m).value] || 0, ds = +$('#md', m).value || 0; $('#mtot', m).innerHTML = `المنتجات: ${money(sub)} | الشحن: ${money(sp)} | الخصم: ${money(ds)} | <b>الإجمالي: ${money(sub - ds + sp)}</b>`; };
     items.addEventListener('change', (e) => { const d = e.target.closest('.mrow'); if (!d) return; if (e.target.classList.contains('pp')) fill(d); else if (e.target.classList.contains('pc')) fillSz(d); else calc(); });
     items.addEventListener('input', calc); $('#mg', m).onchange = calc; $('#md', m).oninput = calc;
-    $('#mp', m).oninput = () => { $('#mret', m).innerHTML = custBadge(allRows || [], $('#mp', m).value); };
+    $('#mp', m).oninput = () => { $('#mret', m).innerHTML = custBadge(allRows || [], $('#mp', m).value, 1); };
     m.addEventListener('click', (e) => { const b = e.target.closest('[data-cust]'); if (b) custModal(allRows || [], b.dataset.cust); });
     $('#madd', m).onclick = addRow; addRow();
     $('#mcx', m).onclick = m.close;
