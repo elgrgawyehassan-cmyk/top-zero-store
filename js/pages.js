@@ -50,8 +50,8 @@
     if (!p) { $('#app').innerHTML = `<div class="wrap c sec"><p>${t('noProducts')}</p><a class="btn" href="shop.html">${t('shop')}</a></div>`; return; }
     const av = await TZ.availability([p.id]); const vs = p.product_variants.map((v) => ({ ...v, n: av[v.id] ?? 0 }));
     const colors = [...new Set(vs.map((v) => v.color))], sizes = [...new Set(vs.map((v) => v.size))];
-    let col = colors.length === 1 ? colors[0] : null, siz = sizes.length === 1 ? sizes[0] : null, qty = 1;
-    const imgs = TZ.imgs(p), d = TZ.pct(p), name = TZ.L(p, 'name'), desc = TZ.L(p, 'desc'), feats = (TZ.L(p, 'features') || '').split('\n').filter(Boolean);
+    let col = colors.length === 1 ? colors[0] : ((vs.find((v) => v.n > 0) || vs[0] || {}).color || null), siz = sizes.length === 1 ? sizes[0] : null, qty = 1;
+    const cl = TZ.colorList(p), imgs = TZ.imgs(p), d = TZ.pct(p), name = TZ.L(p, 'name'), desc = TZ.L(p, 'desc'), feats = (TZ.L(p, 'features') || '').split('\n').filter(Boolean);
     seo(name, (desc || '').slice(0, 155), imgs[0]);
     const base = TZ.cfg('SITE_URL') || location.origin;
     let ld = document.getElementById('ld'); if (!ld) { ld = document.createElement('script'); ld.type = 'application/ld+json'; ld.id = 'ld'; document.head.appendChild(ld); }
@@ -64,9 +64,9 @@
     const oos = p.status !== 'active';
     $('#app').innerHTML = `<div class="wrap ${lp ? 'lp' : ''}"><div class="pd"><div class="gal"><div class="main">${d ? `<span class="disc">-${d}%</span>` : ''}<img id="mi" src="${esc(imgs[0] || TZ.cfg('LOGO'))}" alt="${esc(name)}"></div><div class="thumbs">${imgs.map((u, i) => `<img src="${esc(u)}" class="${i ? '' : 'on'}" data-i="${i}">`).join('')}</div></div>
     <div><h1 style="margin:0">${esc(name)}</h1><p class="mut">${p.sku ? 'SKU: ' + esc(p.sku) : ''} ${avg ? `<span class="stars">${stars(avg)}</span> ${avg} (${rs.length})` : ''}</p>
-    <div class="pr" style="font-size:22px"><b>${TZ.money(p.price)}</b>${d ? `<s>${TZ.money(p.old_price)}</s><span class="pill st-cancelled">-${d}%</span>` : ''}</div>
+    <div class="pr" id="prr" style="font-size:22px"><b>${TZ.money(p.price)}</b>${d ? `<s>${TZ.money(p.old_price)}</s><span class="pill st-cancelled">-${d}%</span>` : ''}</div>
     <p>${esc(desc || '')}</p>
-    ${colors.length > 1 || colors[0] !== '-' ? `<b>${t('color')}</b><div class="opt" id="oc">${colors.map((c) => `<button data-c="${esc(c)}" class="${c === col ? 'on' : ''}">${esc(c)}</button>`).join('')}</div>` : ''}
+    ${colors.length > 1 || colors[0] !== '-' ? `<b>${t('color')}</b> <span id="cn" class="mut"></span><div class="opt swo" id="oc">${colors.map((c) => { const k = cl.find((x) => x.name === c); return `<button data-c="${esc(c)}" title="${esc(c)}" aria-label="${esc(c)}" class="sw2 ${c === col ? 'on' : ''}" style="--c:${k ? k.hex : '#999'}"></button>`; }).join('')}</div>` : ''}
     ${sizes.length > 1 || sizes[0] !== '-' ? `<b>${t('size')}</b><div class="opt" id="os">${sizes.map((s) => `<button data-s="${esc(s)}" class="${s === siz ? 'on' : ''}">${esc(s)}</button>`).join('')}</div>` : ''}
     <div id="stk" class="mut"></div>
     <div style="margin:12px 0"><b>${t('qty')}</b> <span class="qty"><button id="qm">−</button><span id="qn">1</span><button id="qp">+</button></span></div>
@@ -75,23 +75,28 @@
     ${feats.length ? `<h3>${t('features')}</h3><ul>${feats.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}</div></div>
     <section class="sec"><h2>${t('reviews')}</h2>${rs && rs.length ? rs.map((r) => `<div class="box" style="margin-bottom:8px"><span class="stars">${stars(r.rating)}</span> <b>${esc(r.author_name || '')}</b><p style="margin:4px 0">${esc(r.body || '')}</p></div>`).join('') : `<p class="mut">${t('noReviews')}</p>`}<div id="rf"></div></section>
     ${rel.length ? `<section class="sec"><h2>${t('related')}</h2><div class="grid">${rel.map(TZ.card).join('')}</div></section>` : ''}</div>
-    <div class="sticky-buy"><b>${TZ.money(p.price)}</b><button class="btn red" id="buy2" ${oos ? 'disabled' : ''}>${t('buyNow')}</button></div>`;
+    <div class="sticky-buy"><b id="sb2">${TZ.money(p.price)}</b><button class="btn red" id="buy2" ${oos ? 'disabled' : ''}>${t('buyNow')}</button></div>`;
     const sel = () => vs.find((v) => v.color === (col ?? v.color) && v.size === (siz ?? v.size) && (col || colors.length === 1) && (siz || sizes.length === 1));
+    let curImgs = imgs; const curPrice = () => { const v = sel(), c = cl.find((x) => x.name === col); return v && v.price !== null && v.price !== undefined ? +v.price : c ? c.price : +p.price; };
+    const setGal = (list) => { curImgs = list.length ? list : imgs; $('#mi').src = curImgs[0] || TZ.cfg('LOGO'); $('.thumbs').innerHTML = curImgs.map((u, i) => `<img src="${esc(u)}" class="${i ? '' : 'on'}" data-i="${i}">`).join(''); TZ.$$('.thumbs img').forEach((i) => (i.onclick = () => { $('#mi').src = i.src; TZ.$$('.thumbs img').forEach((x) => x.classList.toggle('on', x === i)); })); };
+    const onCol = () => { const c = cl.find((x) => x.name === col); setGal(c ? c.imgs : []); };
     const refresh = () => {
+      const pc = curPrice(), dd = p.old_price && p.old_price > pc ? Math.round((1 - pc / p.old_price) * 100) : 0; $('#prr').innerHTML = `<b>${TZ.money(pc)}</b>${dd ? `<s>${TZ.money(p.old_price)}</s><span class="pill st-cancelled">-${dd}%</span>` : ''}`; $('#sb2').textContent = TZ.money(pc); if ($('#cn')) $('#cn').textContent = col && col !== '-' ? col : '';
+      TZ.$$('#os button').forEach((b) => { b.hidden = !!col && !vs.some((v) => v.color === col && v.size === b.dataset.s); b.classList.toggle('oos', !b.hidden && !vs.some((v) => v.size === b.dataset.s && v.n > 0 && (!col || v.color === col))); });
       $('#qn').textContent = qty;
       TZ.$$('#oc button').forEach((b) => { b.classList.toggle('on', b.dataset.c === col); b.disabled = !vs.some((v) => v.color === b.dataset.c && v.n > 0 && (!siz || v.size === siz)); });
       TZ.$$('#os button').forEach((b) => { b.classList.toggle('on', b.dataset.s === siz); b.disabled = !vs.some((v) => v.size === b.dataset.s && v.n > 0 && (!col || v.color === col)); });
       const v = sel(); $('#stk').textContent = v ? (v.n <= 0 ? t('outStock') : v.n <= 5 ? t('onlyLeft', { n: v.n }) : t('inStock')) : '';
     };
-    TZ.$$('#oc button').forEach((b) => (b.onclick = () => { col = b.dataset.c; refresh(); }));
+    TZ.$$('#oc button').forEach((b) => (b.onclick = () => { col = b.dataset.c; if (siz && sizes.length > 1 && !vs.some((v) => v.color === col && v.size === siz && v.n > 0)) siz = null; qty = 1; onCol(); refresh(); }));
     TZ.$$('#os button').forEach((b) => (b.onclick = () => { siz = b.dataset.s; refresh(); }));
     TZ.$$('.thumbs img').forEach((i) => (i.onclick = () => { $('#mi').src = i.src; TZ.$$('.thumbs img').forEach((x) => x.classList.toggle('on', x === i)); }));
     $('#qp').onclick = () => { const v = sel(); qty = Math.min(qty + 1, v ? Math.max(v.n, 1) : 99); refresh(); }; $('#qm').onclick = () => { qty = Math.max(1, qty - 1); refresh(); };
-    const addNow = () => { const v = sel(); if (!v) { msg($('#pm'), t('pickOpts'), 'err'); return false; } if (v.n < qty) { msg($('#pm'), t('outStock'), 'err'); return false; } TZ.cart.add({ variant_id: v.id, product_id: p.id, slug: p.slug, name_ar: p.name_ar, name_en: p.name_en, color: v.color, size: v.size, price: p.price, image: imgs[0] || '', qty, max: v.n }); TZ.track('AddToCart', { product_id: p.id, value: p.price * qty, fb: { content_ids: [p.id], content_type: 'product', value: p.price * qty, currency: 'EGP' } }); return true; };
+    const addNow = () => { const v = sel(); if (!v) { msg($('#pm'), t('pickOpts'), 'err'); return false; } if (v.n < qty) { msg($('#pm'), t('outStock'), 'err'); return false; } TZ.cart.add({ variant_id: v.id, product_id: p.id, slug: p.slug, name_ar: p.name_ar, name_en: p.name_en, color: v.color, size: v.size, price: curPrice(), image: curImgs[0] || imgs[0] || '', qty, max: v.n }); TZ.track('AddToCart', { product_id: p.id, value: curPrice() * qty, fb: { content_ids: [p.id], content_type: 'product', value: curPrice() * qty, currency: 'EGP' } }); return true; };
     $('#add').onclick = () => { if (addNow()) msg($('#pm'), t('added'), 'ok'); };
     const buy = () => { TZ.track('BuyNowClick', { product_id: p.id }); if (addNow()) location.href = 'checkout.html'; }; $('#buy').onclick = buy; $('#buy2').onclick = buy;
     $('#shr').onclick = () => { const u = location.href; if (navigator.share) navigator.share({ title: name, url: u }); else { navigator.clipboard.writeText(u); msg($('#pm'), t('msgSent'), 'ok'); } };
-    refresh();
+    onCol(); refresh();
     // review form
     if (TZ.db) { const { data } = await TZ.db.auth.getSession(); const u = data.session && data.session.user;
       $('#rf').innerHTML = u ? `<div class="box f" style="max-width:480px"><b>${t('writeReview')}</b><select id="rr">${[5, 4, 3, 2, 1].map((n) => `<option value="${n}">${'★'.repeat(n)}</option>`).join('')}</select><textarea id="rb"></textarea><button class="btn sm" id="rs">${t('send')}</button><small class="mut">${t('reviewNote')}</small><div id="rm"></div></div>` : `<p><a href="account.html?next=${encodeURIComponent(location.pathname.split('/').pop() + location.search)}">${t('needLogin')}</a></p>`;
