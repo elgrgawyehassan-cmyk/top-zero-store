@@ -83,3 +83,10 @@ body:has(.sticky-buy) .fab{bottom:84px}body:has(.sticky-buy) .chat{bottom:156px}
 
 .sticky-buy .btn,.sticky-buy .btn.red{background:var(--lime);color:#0b0b0b;border-color:#0b0b0b}
 .fab button{border:2px solid #fff}
+
+/* ===== color swatches ===== */
+.sws{display:flex;gap:7px;margin-top:8px;flex-wrap:wrap}.swc{width:20px;height:20px;border-radius:50%;background:var(--c);border:1.5px solid #cfcfcf;padding:0;cursor:pointer;box-shadow:0 0 0 0 #0b0b0b;transition:box-shadow .15s}.swc.on{box-shadow:0 0 0 2px #fff,0 0 0 4px #0b0b0b}
+.opt.swo{gap:12px}.opt .sw2{width:38px;height:38px;min-width:38px;padding:0;border-radius:50%;background:var(--c);border:2px solid #d0d0d0}.opt .sw2.on{background:var(--c);box-shadow:0 0 0 2px #fff,0 0 0 4px #0b0b0b;border-color:#0b0b0b}.opt .sw2:disabled{opacity:.35;position:relative}
+.opt button.oos{text-decoration:line-through;opacity:.45}
+
+.ft .cr{text-align:center;font-size:11px;opacity:.55;margin-top:6px;letter-spacing:.3px}
