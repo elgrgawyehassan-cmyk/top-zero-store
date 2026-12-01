@@ -402,11 +402,11 @@
 
   /* ---------- APPEARANCE: colors + font ---------- */
   const FONTS = ['Cairo', 'Tajawal', 'Almarai', 'IBM Plex Sans Arabic', 'Noto Kufi Arabic'];
-  const TH_DEF = { accent: '#b8f43c', accent2: '#9ad81f', dark: '#0b0b0b', bg: '#ffffff', font: 'Cairo' };
+  const TH_DEF = { accent: '#b8f43c', accent2: '#9ad81f', dark: '#0b0b0b', bg: '#ffffff', red: '#e11d2e', font: 'Cairo' };
   V.look = async (view) => {
     const th = Object.assign({}, TH_DEF, await getSet('theme'));
     const row = (k, l, h) => `<div style="margin:10px 0"><label>${esc(l)}</label><div style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="color" data-c="${k}" value="${esc(th[k] || '#000000')}" style="width:56px;height:40px;padding:2px;border:1px solid #ddd;border-radius:8px"><input data-x="${k}" value="${esc(th[k] || '')}" dir="ltr" style="flex:1"><span data-sv="${k}" style="width:40px;height:40px;border-radius:8px;border:1px solid #ddd;background:${esc(th[k] || '#fff')}"></span></div><small class="mut">${esc(h || '')}</small></div>`;
-    view.innerHTML = `<div class="tt"><h1>المظهر والألوان</h1></div><div class="pnl"><p class="mut">الألوان والخط بتتطبق على كل صفحات المتجر. تقدر ترجع لأي وقت للتصميم الأصلي بزرار "رجوع للأصلي".</p>${row('accent', 'اللون المميز (الأخضر الليموني)', 'بيظهر في الأزرار والشريط العلوي والعناوين')}${row('accent2', 'اللون المميز الغامق', 'لما العميل يقف بالماوس على الزرار')}${row('dark', 'اللون الغامق', 'النصوص والعناصر الداكنة والهيدر')}${row('bg', 'لون الخلفية', 'خلفية كل الصفحات')}<label>الخط<select id="thf">${FONTS.map((f) => `<option ${f === th.font ? 'selected' : ''}>${f}</option>`).join('')}</select></label><p class="mut">لو الخط مش متاح على جهاز العميل بيرجع لخط Cairo.</p></div><div class="pnl"><h3>معاينة</h3><div id="thpv" style="background:${esc(th.bg)};color:${esc(th.dark)};border:1px solid #ddd;border-radius:12px;padding:16px;font-family:'${esc(th.font)}',Cairo,sans-serif"><div style="background:${esc(th.dark)};color:${esc(th.bg)};padding:8px 12px;border-radius:8px;font-weight:700">TOP ZERO</div><h3 style="margin:12px 0 4px">من أجل راحتك</h3><p style="margin:0 0 12px">ستريت وير مصري بتصميم مريح</p><span style="background:${esc(th.accent)};color:${esc(th.dark)};padding:9px 16px;border-radius:8px;font-weight:700">تسوق الآن</span> <span style="border-bottom:4px solid ${esc(th.accent)};padding-bottom:2px">عنوان قسم</span></div></div><p><button class="btn" id="sv">حفظ المظهر</button> <button class="btn o" id="rs">رجوع للأصلي</button></p>`;
+    view.innerHTML = `<div class="tt"><h1>المظهر والألوان</h1></div><div class="pnl"><p class="mut">الألوان والخط بتتطبق على كل صفحات المتجر. تقدر ترجع لأي وقت للتصميم الأصلي بزرار "رجوع للأصلي".</p>${row('accent', 'اللون المميز (الأخضر الليموني)', 'بيظهر في الأزرار والشريط العلوي والعناوين')}${row('accent2', 'اللون المميز الغامق', 'لما العميل يقف بالماوس على الزرار')}${row('dark', 'اللون الغامق', 'النصوص والعناصر الداكنة والهيدر')}${row('bg', 'لون الخلفية', 'خلفية كل الصفحات والنصوص الغامقة')}${row('red', 'لون التنبيه والخصم', 'الشارات الحمراء وأزرار الحذف والأخطاء')}<label>الخط<select id="thf">${FONTS.map((f) => `<option ${f === th.font ? 'selected' : ''}>${f}</option>`).join('')}</select></label><p class="mut">لو الخط مش متاح على جهاز العميل بيرجع لخط Cairo.</p></div><div class="pnl"><h3>معاينة</h3><div id="thpv" style="background:${esc(th.bg)};color:${esc(th.dark)};border:1px solid #ddd;border-radius:12px;padding:16px;font-family:'${esc(th.font)}',Cairo,sans-serif"><div style="background:${esc(th.dark)};color:${esc(th.bg)};padding:8px 12px;border-radius:8px;font-weight:700">TOP ZERO</div><h3 style="margin:12px 0 4px">من أجل راحتك</h3><p style="margin:0 0 12px">ستريت وير مصري بتصميم مريح</p><span style="background:${esc(th.accent)};color:${esc(th.dark)};padding:9px 16px;border-radius:8px;font-weight:700">تسوق الآن</span> <span style="border-bottom:4px solid ${esc(th.accent)};padding-bottom:2px">عنوان قسم</span></div></div><p><button class="btn" id="sv">حفظ المظهر</button> <button class="btn o" id="rs">رجوع للأصلي</button></p>`;
     const paint = () => { const p = $('#thpv', view); if (!p) return; p.style.background = th.bg; p.style.color = th.dark; p.style.fontFamily = `'${th.font}',Cairo,sans-serif`; const b = p.firstElementChild; if (b) { b.style.background = th.dark; b.style.color = th.bg; } const s = p.querySelector('span'); if (s) { s.style.background = th.accent; s.style.color = th.dark; } };
     const sync = (k, v) => { th[k] = v; const c = $('[data-c="' + k + '"]', view), x = $('[data-x="' + k + '"]', view), sw = $('[data-sv="' + k + '"]', view); if (c && /^#[0-9a-f]{6}$/i.test(v)) c.value = v; if (x && x.value !== v) x.value = v; if (sw) sw.style.background = v; paint(); };
     $$('[data-c]', view).forEach((c) => (c.oninput = () => sync(c.dataset.c, c.value)));
@@ -618,9 +618,29 @@
     root.innerHTML = `<div class="login"><h2 style="margin-top:0">لوحة تحكم TOP ZERO</h2><form class="f" id="lf"><input type="email" id="le" placeholder="الإيميل" required><input type="password" id="lp" placeholder="كلمة المرور" required><div id="lm">${msg2 ? `<div class="msg err">${esc(msg2)}</div>` : ''}</div><button class="btn block">دخول</button></form><p class="mut c" style="font-size:12px">هذه الصفحة للمسؤولين فقط. الدخول بإيميل وكلمة مرور.</p></div>`;
     $('#lf').onsubmit = async (e) => { e.preventDefault(); const r = await sb.auth.signInWithPassword({ email: $('#le').value, password: $('#lp').value }); if (r.error) return ($('#lm').innerHTML = `<div class="msg err">${esc(r.error.message)}</div>`); boot(); };
   }
+  function applyTheme(th) {
+    th = th || {};
+    const hx = (h) => { h = String(h || '').trim(); if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(h)) return null; if (h.length === 4) h = '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3]; return h.toLowerCase(); };
+    const rg = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const mx = (a, b, t) => { const A = rg(a), B = rg(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+    const accent = hx(th.accent) || '#b8f43c', dark = hx(th.dark) || '#0b0b0b', bg = hx(th.bg) || '#ffffff';
+    const accent2 = hx(th.accent2) || mx(accent, '#000000', 0.18), red = hx(th.red) || '#e11d2e';
+    const lum = (h) => { const c = rg(h).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+    const r = document.documentElement.style;
+    r.setProperty('--lime', accent); r.setProperty('--lime-d', accent2); r.setProperty('--fg', dark); r.setProperty('--bg', bg); r.setProperty('--red', red);
+    r.setProperty('--on-lime', lum(accent) > 0.45 ? dark : bg);
+    r.setProperty('--lime-soft', mx(bg, accent, 0.12));
+    r.setProperty('--line', mx(bg, dark, 0.10)); r.setProperty('--soft', mx(bg, dark, 0.03)); r.setProperty('--mut', mx(bg, dark, 0.60));
+    r.setProperty('--bg-rgb', rg(bg).join(',')); r.setProperty('--fg-rgb', rg(dark).join(','));
+    if (th.font) {
+      if (!document.getElementById('tzfont')) { const l = document.createElement('link'); l.id = 'tzfont'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(th.font).replace(/%20/g, '+') + ':wght@400;600;700;800&display=swap'; document.head.appendChild(l); }
+      document.body.style.fontFamily = "'" + th.font + "','Cairo','Inter',system-ui,sans-serif";
+    }
+  }
   async function boot() {
     const { data } = await sb.auth.getSession(); if (!data.session) return loginView();
     me = data.session.user; const r = await sb.rpc('my_role'); role = r.data; const pr = await sb.rpc('my_perms'); perms = pr.data || {};
+    try { const th = await sb.from('settings').select('value').eq('key', 'theme').maybeSingle(); applyTheme((th.data && th.data.value) || {}); } catch (e) { }
     if (!role) { root.innerHTML = `<div class="login"><h2>ما عندكش صلاحية دخول</h2><p>الحساب: ${esc(me.email)}</p><p class="mut">لو ده أول مرة تجهز المتجر وما فيش مالك لسه، اضغط الزر لتصبح المالك. هيشتغل مرة واحدة فقط.</p><button class="btn block" id="co">أنا مالك المتجر</button> <button class="btn o block mt" id="lo2">خروج</button></div>`; $('#lo2').onclick = async () => { await sb.auth.signOut(); location.reload(); }; $('#co').onclick = async () => { const x = await sb.rpc('claim_owner'); if (x.error) return fail(x.error); location.reload(); }; return; }
     shell();
   }
