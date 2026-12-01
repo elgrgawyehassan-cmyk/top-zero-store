@@ -401,3 +401,12 @@ body::before{ /* paper grain */
   .side{position:static;display:flex;gap:8px;overflow:auto;padding:10px;border-radius:16px}
   .side a{white-space:nowrap;flex:none}
 }
+
+/* ===== hero with media ===== */
+.hero.hasimg{background-color:var(--fg);background-position:center;background-size:cover}
+.hero.hasimg::before{background:linear-gradient(270deg,rgba(var(--fg-rgb),.92) 0%,rgba(var(--fg-rgb),.62) 48%,rgba(var(--fg-rgb),.18) 100%)}
+.hero.hasimg .in{text-shadow:0 2px 18px rgba(0,0,0,.35)}
+@media(max-width:600px){
+  .hero.hasimg::before{background:linear-gradient(0deg,rgba(var(--fg-rgb),.94) 12%,rgba(var(--fg-rgb),.62) 55%,rgba(var(--fg-rgb),.2) 100%)}
+  .hero.hasimg{min-height:430px;align-items:flex-end}
+}
