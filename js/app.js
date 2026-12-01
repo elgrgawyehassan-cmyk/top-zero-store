@@ -339,3 +339,33 @@
   window.addEventListener('load', () => setTimeout(sync, 600));
   setInterval(sync, 4000);
 })();
+
+/* ===== offers dropdown under the shop nav link (real discounts only) ===== */
+(function () {
+  if (!window.TZ) return;
+  const AR = () => TZ.lang === 'ar';
+  async function build() {
+    const nav = document.getElementById('nav');
+    if (!nav) return;
+    const link = [...nav.querySelectorAll('a')].find((a) => /shop\.html/.test(a.getAttribute('href') || ''));
+    if (!link || link.dataset.offers === '1') return;
+    let list = [];
+    try { list = (await TZ.products({ flag: 'sale' })).filter((x) => x.old_price && +x.old_price > +x.price); } catch (e) { list = []; }
+    if (!list.length) { try { list = (await TZ.products({ sort: 'new', limit: 40 })).filter((x) => x.old_price && +x.old_price > +x.price); } catch (e) { list = []; } }
+    if (!list.length) return;
+    link.dataset.offers = '1';
+    const best = list.slice().sort((a, b) => (a.price / a.old_price) - (b.price / b.old_price))[0];
+    const off = Math.round((1 - best.price / best.old_price) * 100);
+    const p = document.createElement('div');
+    p.className = 'promo-dd';
+    p.innerHTML = `<a class="mega-promo" href="shop.html?flag=sale"><span>${AR() ? 'خصم حتى' : 'Up to'} ${off}%</span><b>${TZ.esc(TZ.L(best, 'name'))}</b><i>${AR() ? `خصومات على ${list.length} ${list.length === 1 ? 'منتج' : 'منتجات'} · شوف العروض` : `Offers on ${list.length} item${list.length > 1 ? 's' : ''} · see deals`}</i></a>`;
+    nav.appendChild(p);
+    let t;
+    const open = () => { clearTimeout(t); p.classList.add('on'); };
+    const close = () => { t = setTimeout(() => p.classList.remove('on'), 160); };
+    link.addEventListener('mouseenter', open); link.addEventListener('mouseleave', close);
+    p.addEventListener('mouseenter', open); p.addEventListener('mouseleave', close);
+  }
+  const boot = () => setTimeout(() => { build().catch(() => {}); }, 700);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
