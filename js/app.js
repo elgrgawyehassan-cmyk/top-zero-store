@@ -197,19 +197,40 @@
     w = document.createElement('div'); w.id = 'chat'; w.className = 'chat';
     w.innerHTML = `<div class="h"><span>${TZ.t('chatTitle')}</span><button class="ic" style="color:#fff;width:28px;height:28px" id="chX"><svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div><div class="b" id="chB"></div><form id="chF"><input id="chI" autocomplete="off" placeholder="${TZ.t('chatPh')}"><button class="btn sm">${TZ.t('send')}</button></form>`;
     document.body.appendChild(w); TZ.$('#chX').onclick = () => w.classList.remove('open');
-    TZ.$('#chF').onsubmit = async (e) => { e.preventDefault(); const i = TZ.$('#chI'), v = i.value.trim(); if (!v) return; i.value = ''; push('c', v); await chatCall('send', { text: v }); };
+    TZ.$('#chF').onsubmit = async (e) => {
+      e.preventDefault(); const i = TZ.$('#chI'), v = i.value.trim(); if (!v || chBusy) return;
+      i.value = ''; push('c', v); chBusy = true; const btn = TZ.$('#chF button'); if (btn) btn.disabled = true; typing(true);
+      const got = await chatCall('send', { text: v });
+      chBusy = false; if (btn) btn.disabled = false;
+      if (got) typing(false); else armWait();
+    };
     return w;
   }
-  const push = (r, t) => { const b = TZ.$('#chB'); const d = document.createElement('div'); d.className = 'm ' + (r === 'c' ? 'c' : 'a'); d.textContent = t; b.appendChild(d); b.scrollTop = 1e6; };
+  let chBusy = false, waitT = null;
+  const push = (r, t) => { const b = TZ.$('#chB'); const d = document.createElement('div'); d.className = 'm ' + (r === 'c' ? 'c' : 'a'); d.textContent = t; b.appendChild(d); b.scrollTop = 1e6; if (r === 'a') { typing(false); if (waitT) { clearTimeout(waitT); waitT = null; } } };
+  const TYP = () => (TZ.lang === 'ar' ? 'بيكتب…' : 'Typing…');
+  const SLOW = () => (TZ.lang === 'ar' ? 'معلش، الرد متأخر. لو مردتش عليك في دقيقة جرّب تبعت الرسالة تاني أو كلمنا على واتساب.' : 'Sorry, this is taking too long. If I do not reply within a minute, please send it again or message us on WhatsApp.');
+  function typing(on) {
+    const b = TZ.$('#chB'); if (!b) return; let t = TZ.$('#chT');
+    if (!on) { if (t) t.remove(); return; }
+    if (t) return;
+    t = document.createElement('div'); t.id = 'chT'; t.className = 'm a';
+    t.style.cssText = 'display:inline-flex;align-items:center;gap:5px;opacity:.7;font-size:13px';
+    t.innerHTML = '<span style="width:6px;height:6px;border-radius:50%;background:currentColor"></span><span style="width:6px;height:6px;border-radius:50%;background:currentColor"></span><span style="width:6px;height:6px;border-radius:50%;background:currentColor"></span><em style="font-style:normal;margin-inline-start:5px">' + TYP() + '</em>';
+    b.appendChild(t); b.scrollTop = 1e6;
+  }
+  function armWait() { typing(true); if (waitT) clearTimeout(waitT); waitT = setTimeout(() => { waitT = null; typing(false); push('a', SLOW()); }, 45000); }
   let chatSess = LS('tz_chat', null), lastId = 0, poll;
   async function chatCall(action, body) {
-    if (TZ.demo) { push('a', TZ.t('chatOff')); return; }
+    if (TZ.demo) { push('a', TZ.t('chatOff')); return false; }
     try {
       const r = await fetch(C.SUPABASE_URL + '/functions/v1/support-chat', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + C.SUPABASE_ANON_KEY }, body: JSON.stringify(Object.assign({ action, session: chatSess, lang: TZ.lang }, body)) });
       const j = await r.json(); if (j.session) { chatSess = j.session; SS('tz_chat', chatSess); }
-      (j.messages || []).forEach((m) => { if (m.id > lastId) { lastId = m.id; if (m.role !== 'customer') push('a', m.content); } });
-      return j;
-    } catch (e) { push('a', TZ.t('err')); }
+      let got = false;
+      (j.messages || []).forEach((m) => { if (m.id > lastId) { lastId = m.id; if (m.role !== 'customer') { push('a', m.content); got = true; } } });
+      if (!got && j.error) push('a', SLOW());
+      return got;
+    } catch (e) { push('a', TZ.t('err')); return false; }
   }
   async function startChat() {
     if (chatLoaded) return; chatLoaded = true; push('a', TZ.t('chatHi'));
