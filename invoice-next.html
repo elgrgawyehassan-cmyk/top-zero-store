@@ -13,26 +13,29 @@ const sb=supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY);
 const {data:o,error}=await sb.from('orders').select('*, order_items(*)').eq('id',q.get('o')).maybeSingle();
 if(error||!o){v.textContent='سجل الدخول من لوحة التحكم أولاً (نفس المتصفح) أو الطلب غير موجود';return}
 const st=(await sb.from('settings').select('value').eq('key','store').maybeSingle()).data;const s=(st&&st.value)||{};
+const stx=(await sb.from('settings').select('value').eq('key','texts').maybeSingle()).data;const TX=(stx&&stx.value)||{};
+const T=(k,d)=>{const x=TX[k]||{};return x.ar&&String(x.ar).trim()?String(x.ar).trim():d};
 const rc=q.get('f')==='receipt';
 const mm=n=>Number(n).toLocaleString('ar-EG')+' ج.م';
 v.innerHTML=`<div class="${rc?'rc':'a4'}"><div class="hd"><div><h1>${e(s.name_en||'TOP ZERO')}</h1><small>${e(s.tagline_ar||'')} | ${e(s.email||'')} | ${e(s.whatsapp||'')}</small></div><img src="${e(s.logo||'assets/logo.svg')}"></div>
-<p><b>فاتورة رقم #<span class="c">${o.order_no}</span></b><br>التاريخ: <span class="c">${new Date(o.created_at).toLocaleString('ar-EG')}</span><br>العميل: <span class="c">${e(o.customer_name)}</span> - <span class="c">${e(o.phone)}</span><br>العنوان: <span class="c">${e(o.governorate)} ${e(o.city||'')} ${e(o.address)}</span></p>
-<table><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>${o.order_items.map(i=>`<tr class="ln"><td><span class="c">${e(i.name)}</span><br><small>${e(i.color)} / ${e(i.size)}</small></td><td><span class="c num q">${i.qty}</span></td><td><span class="c num p">${Number(i.unit_price)}</span></td><td class="lt"></td></tr>`).join('')}</table>
-<div class="tot">المنتجات: <span id="sb"></span><br>الخصم${o.coupon_code?' ('+e(o.coupon_code)+')':''}: <span class="c num" id="ds">${Number(o.discount)}</span><br>الشحن: <span class="c num" id="sh">${Number(o.shipping)}</span><br><b style="font-size:1.2em">الإجمالي: <span id="tt"></span></b><br>الدفع: عند الاستلام</div>
-<div class="nt c" data-ph="ملاحظة (اضغط تعديل ثم اكتب هنا)"></div>
-<p style="text-align:center;margin-top:20px"><span class="c">شكراً لتسوقك من TOP ZERO</span></p></div>`;
+<p><b>${e(T('invNum','فاتورة رقم'))} #<span class="c">${o.order_no}</span></b><br>${e(T('invDate','التاريخ'))}: <span class="c">${new Date(o.created_at).toLocaleString('ar-EG')}</span><br>${e(T('invCustomer','العميل'))}: <span class="c">${e(o.customer_name)}</span> - <span class="c">${e(o.phone)}</span><br>${e(T('invAddress','العنوان'))}: <span class="c">${e(o.governorate)} ${e(o.city||'')} ${e(o.address)}</span></p>
+<table><tr><th>${e(T('invItem','الصنف'))}</th><th>${e(T('invQty','الكمية'))}</th><th>${e(T('invPrice','السعر'))}</th><th>${e(T('invTotal','الإجمالي'))}</th></tr>${o.order_items.map(i=>`<tr class="ln"><td><span class="c">${e(i.name)}</span><br><small>${e(i.color)} / ${e(i.size)}</small></td><td><span class="c num q">${i.qty}</span></td><td><span class="c num p">${Number(i.unit_price)}</span></td><td class="lt"></td></tr>`).join('')}</table>
+<div class="tot">${e(T('invProducts','المنتجات'))}: <span id="sb"></span><br>${e(T('invDiscount','الخصم'))}${o.coupon_code?' ('+e(o.coupon_code)+')':''}: <span class="c num" id="ds">${Number(o.discount)}</span><br>${e(T('invShipping','الشحن'))}: <span class="c num" id="sh">${Number(o.shipping)}</span><br><b style="font-size:1.2em">${e(T('invTotal','الإجمالي'))}: <span id="tt"></span></b><br>${e(T('invPayment','الدفع'))}: ${e(T('invCod','عند الاستلام'))}</div>
+<div class="nt c" data-ph="${e(T('invNotePh','ملاحظة (اضغط تعديل ثم اكتب هنا)'))}"></div>
+<p style="text-align:center;margin-top:20px"><span class="c">${e(T('invThanks','شكراً لتسوقك من TOP ZERO'))}</span></p></div>`;
 const num=t=>{const x=String(t).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^0-9.\-]/g,'');return Number(x)||0};
 const calc=(fmt)=>{let sub=0;document.querySelectorAll('.ln').forEach(r=>{const l=num(r.querySelector('.q').textContent)*num(r.querySelector('.p').textContent);sub+=l;r.querySelector('.lt').textContent=mm(l)});
 document.getElementById('sb').textContent=mm(sub);document.getElementById('tt').textContent=mm(sub-num(document.getElementById('ds').textContent)+num(document.getElementById('sh').textContent));
 if(fmt)document.querySelectorAll('.num').forEach(x=>x.textContent=Number(num(x.textContent)).toLocaleString('ar-EG'))};
 calc(true);
-const root=document.body;document.getElementById('ted').onclick=function(){const on=!root.classList.contains('ed');root.classList.toggle('ed',on);document.querySelectorAll('.c, .nt').forEach(x=>x.contentEditable=on);this.textContent=on?'✅ تم':'✏️ تعديل';document.getElementById('hint').textContent=on?'عدّل أي خانة (السعر، الكمية، الخصم، الشحن، الاسم، ملاحظة) والإجمالي بيتحسب لوحده. التعديل للطباعة فقط ولا يغيّر الطلب.':'';if(!on)calc(true)};
+{const pb=document.querySelector('.np');if(pb){const bs=pb.querySelectorAll('button');if(bs[0])bs[0].textContent='🖨 '+T('invPrint','طباعة');if(bs[1])bs[1].textContent='🔵 '+T('invStamp','ختم');if(bs[4])bs[4].textContent='✏️ '+T('invEdit','تعديل');}}
+const root=document.body;document.getElementById('ted').onclick=function(){const on=!root.classList.contains('ed');root.classList.toggle('ed',on);document.querySelectorAll('.c, .nt').forEach(x=>x.contentEditable=on);this.textContent=on?'✅ '+T('invDone','تم'):'✏️ '+T('invEdit','تعديل');document.getElementById('hint').textContent=on?T('invEditHint','عدّل أي خانة (السعر، الكمية، الخصم، الشحن، الاسم، ملاحظة) والإجمالي بيتحسب لوحده. التعديل للطباعة فقط ولا يغيّر الطلب.'):'';if(!on)calc(true)};
 
 const stb=document.getElementById('stb');let stp=null;
 const box=()=>document.querySelector('.a4,.rc');
-stb.onclick=()=>{if(stp){stp.remove();stp=null;stb.textContent='🔵 ختم';document.body.classList.remove('hasst');return}
+stb.onclick=()=>{if(stp){stp.remove();stp=null;stb.textContent='🔵 '+T('invStamp','ختم');document.body.classList.remove('hasst');return}
 const b=box();stp=document.createElement('div');stp.className='stp';stp.innerHTML='<img src="assets/stamp.svg" alt="">';
-stp.style.insetInlineStart='12%';stp.style.bottom='14%';stp.style.transform='rotate(-6deg)';b.appendChild(stp);stb.textContent='✖ شيل الختم';document.body.classList.add('hasst');
+stp.style.insetInlineStart='12%';stp.style.bottom='14%';stp.style.transform='rotate(-6deg)';b.appendChild(stp);stb.textContent='✖ '+T('invStampOff','شيل الختم');document.body.classList.add('hasst');
 let d=null;stp.onpointerdown=e=>{d={x:e.clientX-stp.offsetLeft,y:e.clientY-stp.offsetTop};stp.setPointerCapture(e.pointerId);stp.style.cursor='grabbing'};
 stp.onpointermove=e=>{if(!d)return;const bb=box();let x=e.clientX-d.x,y=e.clientY-d.y;x=Math.max(0,Math.min(bb.clientWidth-stp.offsetWidth,x));y=Math.max(0,Math.min(bb.clientHeight-stp.offsetHeight,y));stp.style.left=x+'px';stp.style.top=y+'px';stp.style.bottom='auto';stp.style.insetInlineStart='auto'};
 stp.onpointerup=()=>{d=null;stp.style.cursor='grab'}};
