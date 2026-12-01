@@ -384,3 +384,20 @@ body::before{ /* paper grain */
 .sticky-buy .btn{flex:1;border-radius:999px;font-weight:800;padding:13px 20px}
 @media(min-width:901px){.sticky-buy{display:none}}
 @media(max-width:900px){.pd{grid-template-columns:1fr;gap:18px}.gal .main{aspect-ratio:1/1}}
+
+/* ---------- v2.3: shop + swatch fix ---------- */
+.pd .opt button.sw2{background:var(--c);border-color:color-mix(in srgb,var(--fg) 14%,transparent);width:34px;height:34px;padding:0;border-radius:999px}
+.pd .opt button.sw2.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--fg)}
+.card .swc{background:var(--c)}
+.shop{display:grid;grid-template-columns:248px 1fr;gap:clamp(18px,3vw,40px);align-items:start;padding-top:clamp(14px,2vw,24px)}
+.side{position:sticky;top:90px;background:var(--soft);border:1px solid var(--line);border-radius:var(--v2-radius);padding:16px;display:grid;gap:4px}
+.side a{display:block;padding:9px 12px;border-radius:12px;font-weight:600;font-size:14px;transition:background .25s,color .25s}
+.side a:hover{background:color-mix(in srgb,var(--fg) 6%,transparent)}
+.side a.on{background:var(--lime);color:var(--on-lime);font-weight:800}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0 16px;border-bottom:1px solid var(--line);margin-bottom:18px;flex-wrap:wrap}
+.bar select,.bar .sel{border-radius:999px;padding:9px 14px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-family:inherit}
+@media(max-width:860px){
+  .shop{grid-template-columns:1fr;gap:12px}
+  .side{position:static;display:flex;gap:8px;overflow:auto;padding:10px;border-radius:16px}
+  .side a{white-space:nowrap;flex:none}
+}
