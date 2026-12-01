@@ -61,7 +61,7 @@
     const avg = rs && rs.length ? (rs.reduce((a, b) => a + b.rating, 0) / rs.length).toFixed(1) : 0;
     const rel = (await TZ.products({ cats: p.category_id ? [p.category_id] : undefined, sort: 'best' })).filter((x) => x.id !== p.id).slice(0, 4);
     const stars = (n) => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
-    const oos = p.status !== 'active';
+    const oos = p._oos !== undefined ? p._oos : p.status !== 'active';
     $('#app').innerHTML = `<div class="wrap ${lp ? 'lp' : ''}"><div class="pd"><div class="gal"><div class="main">${d ? `<span class="disc">-${d}%</span>` : ''}<img id="mi" src="${esc(imgs[0] || TZ.cfg('LOGO'))}" alt="${esc(name)}"></div><div class="thumbs">${imgs.map((u, i) => `<img src="${esc(u)}" class="${i ? '' : 'on'}" data-i="${i}">`).join('')}</div></div>
     <div><h1 style="margin:0">${esc(name)}</h1><p class="mut">${p.sku ? 'SKU: ' + esc(p.sku) : ''} ${avg ? `<span class="stars">${stars(avg)}</span> ${avg} (${rs.length})` : ''}</p>
     <div class="pr" id="prr" style="font-size:22px"><b>${TZ.money(p.price)}</b>${d ? `<s>${TZ.money(p.old_price)}</s><span class="pill st-cancelled">-${d}%</span>` : ''}</div>
@@ -70,8 +70,9 @@
     ${sizes.length > 1 || sizes[0] !== '-' ? `<b>${t('size')}</b><div class="opt" id="os">${sizes.map((s) => `<button data-s="${esc(s)}" class="${s === siz ? 'on' : ''}">${esc(s)}</button>`).join('')}</div>` : ''}
     <div id="stk" class="mut"></div>
     <div style="margin:12px 0"><b>${t('qty')}</b> <span class="qty"><button id="qm">−</button><span id="qn">1</span><button id="qp">+</button></span></div>
+    ${oos ? `<div class="msg err" id="oosp">${t('unavail')} حالياً — المنتج مش متاح للطلب لحد ما يتوفر تاني.</div>` : ''}
     <div id="pm"></div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="add" ${oos ? 'disabled' : ''}>${oos ? t('outStock') : t('addCart')}</button><button class="btn red" id="buy" ${oos ? 'disabled' : ''}>${t('buyNow')}</button><button class="btn o" id="shr">${t('share')}</button></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="add" ${oos ? 'disabled' : ''}>${oos ? t('unavail') : t('addCart')}</button><button class="btn red" id="buy" ${oos ? 'disabled' : ''}>${t('buyNow')}</button><button class="btn o" id="shr">${t('share')}</button></div>
     ${feats.length ? `<h3>${t('features')}</h3><ul>${feats.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}</div></div>
     <section class="sec"><h2>${t('reviews')}</h2>${rs && rs.length ? rs.map((r) => `<div class="box" style="margin-bottom:8px"><span class="stars">${stars(r.rating)}</span> <b>${esc(r.author_name || '')}</b><p style="margin:4px 0">${esc(r.body || '')}</p></div>`).join('') : `<p class="mut">${t('noReviews')}</p>`}<div id="rf"></div></section>
     ${rel.length ? `<section class="sec"><h2>${t('related')}</h2><div class="grid">${rel.map(TZ.card).join('')}</div></section>` : ''}</div>
@@ -86,7 +87,7 @@
       $('#qn').textContent = qty;
       TZ.$$('#oc button').forEach((b) => { b.classList.toggle('on', b.dataset.c === col); b.disabled = !vs.some((v) => v.color === b.dataset.c && v.n > 0 && (!siz || v.size === siz)); });
       TZ.$$('#os button').forEach((b) => { b.classList.toggle('on', b.dataset.s === siz); b.disabled = !vs.some((v) => v.size === b.dataset.s && v.n > 0 && (!col || v.color === col)); });
-      const v = sel(); $('#stk').textContent = v ? (v.n <= 0 ? t('outStock') : v.n <= 5 ? t('onlyLeft', { n: v.n }) : t('inStock')) : '';
+      const v = sel(); $('#stk').textContent = v ? (v.n <= 0 ? t('unavail') : v.n <= 5 ? t('onlyLeft', { n: v.n }) : t('inStock')) : '';
     };
     TZ.$$('#oc button').forEach((b) => (b.onclick = () => { col = b.dataset.c; if (siz && sizes.length > 1 && !vs.some((v) => v.color === col && v.size === siz && v.n > 0)) siz = null; qty = 1; onCol(); refresh(); }));
     TZ.$$('#os button').forEach((b) => (b.onclick = () => { siz = b.dataset.s; refresh(); }));
