@@ -410,3 +410,8 @@ body::before{ /* paper grain */
   .hero.hasimg::before{background:linear-gradient(0deg,rgba(var(--fg-rgb),.94) 12%,rgba(var(--fg-rgb),.62) 55%,rgba(var(--fg-rgb),.2) 100%)}
   .hero.hasimg{min-height:430px;align-items:flex-end}
 }
+
+/* ===== hero depth: lime glow + larger watermark ===== */
+.hero::before{background:radial-gradient(58% 92% at 6% 52%,rgba(184,244,60,.20),transparent 62%),linear-gradient(270deg,rgba(var(--fg-rgb),.65),rgba(var(--fg-rgb),.15))}
+[dir=rtl] .hero::before{background:radial-gradient(58% 92% at 6% 52%,rgba(184,244,60,.20),transparent 62%),linear-gradient(270deg,rgba(var(--fg-rgb),.65),rgba(var(--fg-rgb),.15))}
+.hero::after{width:400px;height:400px;opacity:.16;inset-inline-start:-70px;bottom:-110px}
