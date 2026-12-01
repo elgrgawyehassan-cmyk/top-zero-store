@@ -340,3 +340,68 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
   new MutationObserver(run).observe(document.documentElement, { childList: true, subtree: true });
 })();
+
+/* ===== big-store layer: trust strip, mega menu, cart drawer ===== */
+(function () {
+  const L = () => (window.TZ && TZ.lang === 'ar');
+  const ar = (a, b) => (L() ? a : b);
+
+  /* trust badges */
+  TZ.trust = () => {
+    const it = [[ar('🚚', '🚚'), ar('شحن لكل محافظات مصر', 'Shipping across Egypt')], [ar('💵', '💵'), ar('الدفع عند الاستلام', 'Cash on delivery')], [ar('↩', '↩'), ar('استبدال خلال ١٤ يوم', '14-day exchange')], [ar('💬', '💬'), ar('دعم على واتساب', 'WhatsApp support')]];
+    return `<div class="trust">${it.map(([i, t]) => `<div class="tr reveal"><i>${i}</i><span>${t}</span></div>`).join('')}</div>`;
+  };
+
+  /* mega menu under the shop nav item */
+  async function mega() {
+    const nav = document.getElementById('nav');
+    if (!nav) return;
+    const link = [...nav.querySelectorAll('a')].find((a) => /shop/.test(a.getAttribute('href') || ''));
+    if (!link || link.dataset.mega === '1') return;
+    let cats = [];
+    try { cats = (await TZ.categories()).filter((c) => !c.parent_id).slice(0, 6); } catch (e) { cats = []; }
+    if (!cats.length) return;
+    link.dataset.mega = '1';
+    link.classList.add('hasmega');
+    const p = document.createElement('div');
+    p.className = 'mega';
+    p.innerHTML = `<div class="mega-in"><div class="mega-cols"><b>${ar('تسوق حسب القسم', 'Shop by category')}</b>${cats.map((c) => `<a href="v2-shop.html?cat=${encodeURIComponent(c.slug)}">${TZ.esc(TZ.L(c, 'name'))}</a>`).join('')}<a class="all" href="v2-shop.html">${ar('كل المنتجات ←', 'All products →')}</a></div><a class="mega-promo" href="v2-shop.html?flag=sale"><span>${ar('عروض', 'Sale')}</span><b>${ar('خصومات على المجموعة', 'Deals on the collection')}</b><i>${ar('شوف العروض', 'See the offers')}</i></a></div>`;
+    const hd = link.closest('header') || nav.parentElement;
+    hd.appendChild(p);
+    let t;
+    const open = () => { clearTimeout(t); p.classList.add('on'); link.classList.add('on'); };
+    const close = () => { t = setTimeout(() => { p.classList.remove('on'); link.classList.remove('on'); }, 160); };
+    link.addEventListener('mouseenter', open); link.addEventListener('mouseleave', close);
+    p.addEventListener('mouseenter', open); p.addEventListener('mouseleave', close);
+    link.addEventListener('click', (e) => { if (window.innerWidth > 820) { e.preventDefault(); open(); } });
+  }
+  const bootMega = () => setTimeout(() => { mega().catch(() => {}); }, 600);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootMega); else bootMega();
+  document.addEventListener('click', () => {});
+  window.addEventListener('resize', () => { const p = document.querySelector('.mega'); if (p && window.innerWidth <= 820) p.classList.remove('on'); });
+
+  /* cart drawer */
+  let drw = null;
+  function shell() {
+    if (drw && document.body.contains(drw)) return drw;
+    const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'ov'; ov.onclick = close;
+    drw = document.createElement('aside'); drw.className = 'drw'; drw.id = 'drw';
+    drw.innerHTML = `<div class="drw-h"><b>${ar('سلتك', 'Your cart')}</b><button class="ic" id="drwX" aria-label="close">✕</button></div><div class="drw-b" id="drwB"></div><div class="drw-f"><div class="drw-s"><span>${ar('الإجمالي', 'Total')}</span><b id="drwT"></b></div><a class="btn red" href="v2-checkout.html">${ar('إتمام الطلب', 'Checkout')}</a><a class="btn o" href="v2-cart.html">${ar('عرض السلة', 'View cart')}</a></div>`;
+    document.body.appendChild(ov); document.body.appendChild(drw);
+    drw.querySelector('#drwX').onclick = close;
+    return drw;
+  }
+  function render() {
+    const c = TZ.cart.get(), b = document.getElementById('drwB');
+    if (!b) return;
+    b.innerHTML = c.length ? c.map((x, i) => `<div class="drw-i"><img src="${TZ.esc(x.image)}" alt=""><div class="drw-m"><a href="v2-product.html?p=${encodeURIComponent(x.slug)}">${TZ.esc(TZ.L(x, 'name'))}</a><small>${TZ.esc(x.color)} / ${TZ.esc(x.size)}</small><div class="drw-q"><button data-m="${i}">−</button><span>${x.qty}</span><button data-p="${i}">+</button></div></div><div class="drw-p">${TZ.money(x.price * x.qty)}</div></div>`).join('') : `<p class="mut c" style="padding:30px 0">${ar('السلة فاضية', 'Your cart is empty')}</p>`;
+    document.getElementById('drwT').textContent = TZ.money(c.reduce((a, y) => a + y.price * y.qty, 0));
+    b.querySelectorAll('[data-m]').forEach((x) => (x.onclick = () => { const n = TZ.cart.get(); n[+x.dataset.m].qty--; TZ.cart.set(n.filter((y) => y.qty > 0)); render(); }));
+    b.querySelectorAll('[data-p]').forEach((x) => (x.onclick = () => { const n = TZ.cart.get(); const y = n[+x.dataset.p]; y.qty = Math.min(y.qty + 1, y.max || 99); TZ.cart.set(n); render(); }));
+  }
+  function open() { shell(); render(); requestAnimationFrame(() => { drw.classList.add('on'); document.getElementById('ov').classList.add('on'); document.body.classList.add('noscroll'); }); }
+  function close() { if (!drw) return; drw.classList.remove('on'); const o = document.getElementById('ov'); if (o) o.classList.remove('on'); document.body.classList.remove('noscroll'); }
+  TZ.openCart = open; TZ.closeCart = close;
+  const add = TZ.cart.add.bind(TZ.cart);
+  TZ.cart.add = function (item) { add(item); try { open(); } catch (e) {} };
+})();
