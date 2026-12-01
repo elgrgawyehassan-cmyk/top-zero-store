@@ -509,3 +509,23 @@ body.noscroll{overflow:hidden}
 
 /* mega without a live offer: single column */
 .mega.nopromo .mega-in{grid-template-columns:1fr}
+
+/* ===== offers bubble (floating circle) ===== */
+.off-bub{position:fixed;inset-inline-start:16px;top:46%;transform:translateY(-50%) scale(.6);width:58px;height:58px;border-radius:50%;background:var(--fg);color:var(--bg);border:2px solid var(--lime);display:grid;place-items:center;cursor:pointer;z-index:100;box-shadow:0 12px 30px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .35s,transform .35s;font-family:inherit;padding:0}
+.off-bub.on{opacity:1;transform:translateY(-50%) scale(1);pointer-events:auto}
+.off-bub:hover{transform:translateY(-50%) scale(1.06)}
+.off-bub span{display:block;font-weight:800;font-size:15px;line-height:1;color:var(--lime)}
+.off-bub i{display:block;font-style:normal;font-size:10px;font-weight:700;opacity:.85;margin-top:2px}
+.off-bub .lbl{position:absolute;inset-inline-start:calc(100% + 10px);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:7px 12px;font-size:12px;font-weight:700;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .35s;box-shadow:0 8px 22px rgba(0,0,0,.12);font-style:normal}
+.off-bub .lbl.on{opacity:1}
+.off-pop{position:fixed;inset-inline-start:86px;top:46%;transform:translateY(-50%) scale(.94);width:270px;z-index:101;opacity:0;pointer-events:none;transition:opacity .22s,transform .22s}
+.off-pop.on{opacity:1;pointer-events:auto;transform:translateY(-50%) scale(1)}
+@media(max-width:600px){
+  .off-bub{width:50px;height:50px;inset-inline-start:10px;top:auto;bottom:120px;transform:translateY(0) scale(.6)}
+  .off-bub.on{transform:translateY(0) scale(1)}
+  .off-bub:hover{transform:translateY(0) scale(1.04)}
+  .off-bub span{font-size:13px}
+  .off-bub .lbl{inset-inline-start:calc(100% + 8px);font-size:11px;padding:6px 10px}
+  .off-pop{inset-inline-start:68px;top:auto;bottom:120px;transform:translateY(0) scale(.94);width:min(260px,calc(100vw - 90px))}
+  .off-pop.on{transform:translateY(0) scale(1)}
+}
