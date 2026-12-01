@@ -158,3 +158,12 @@ body:has(.sticky-buy) .fab{bottom:84px}body:has(.sticky-buy) .chat{bottom:156px}
   .pill .pt b{font-size:12px}.pill .pt small{font-size:11.5px}
   body:has(.sticky-buy) .pill{bottom:76px}
 }
+
+/* pill: mobile compact */
+@media(max-width:600px){
+  .pill{max-width:calc(100vw - 84px)}
+  .pill .pi{display:none}
+  .pill .pt{display:flex;flex-direction:row;gap:6px;align-items:baseline;white-space:nowrap}
+  .pill .pt b{font-size:12px}
+  .pill .pt small{font-size:12px}
+}
