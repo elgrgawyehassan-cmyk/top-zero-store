@@ -26,7 +26,7 @@
       social: () => `<section class="sec reveal c"><h2 style="justify-content:center">${t('followUs')}</h2>${TZ.soc(s.store, 'big')}</section>`
     };
     const heroImg = hero.image || '';
-    $('#app').innerHTML = `<div class="wrap"><div class="hero reveal${heroImg ? ' hasimg' : ''}" style="${heroImg ? `background-image:url('${esc(heroImg)}')` : ''}"><div class="in"><h1>${esc(TZ.L(hero, 'title'))}</h1><p>${esc(TZ.L(hero, 'sub'))}</p><a class="btn" href="${esc(hero.link || 'v2-shop.html')}">${esc(TZ.L(hero, 'btn'))}</a></div></div>${(h.sections || []).filter((x) => x.on && parts[x.id]).map((x) => parts[x.id]()).join('')}</div>`;
+    $('#app').innerHTML = `<div class="wrap"><div class="hero reveal${heroImg ? ' hasimg' : ''}" style="${heroImg ? `background-image:url('${esc(heroImg)}')` : ''}"><div class="in"><h1>${esc(TZ.L(hero, 'title'))}</h1><p>${esc(TZ.L(hero, 'sub'))}</p><a class="btn" href="${esc(hero.link || 'v2-shop.html')}">${esc(TZ.L(hero, 'btn'))}</a></div></div>${TZ.trust()}${(h.sections || []).filter((x) => x.on && parts[x.id]).map((x) => parts[x.id]()).join('')}</div>`;
     TZ.reveal();
   };
 
@@ -72,7 +72,7 @@
     <div id="stk" class="mut"></div>
     <div style="margin:12px 0"><b>${t('qty')}</b> <span class="qty"><button id="qm">−</button><span id="qn">1</span><button id="qp">+</button></span></div>
     <div id="pm"></div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="add" ${oos ? 'disabled' : ''}>${oos ? t('outStock') : t('addCart')}</button><button class="btn red" id="buy" ${oos ? 'disabled' : ''}>${t('buyNow')}</button><button class="btn o" id="shr">${t('share')}</button></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="add" ${oos ? 'disabled' : ''}>${oos ? t('outStock') : t('addCart')}</button><button class="btn red" id="buy" ${oos ? 'disabled' : ''}>${t('buyNow')}</button><button class="btn o" id="shr">${t('share')}</button></div>${TZ.trust()}
     ${feats.length ? `<h3>${t('features')}</h3><ul>${feats.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}</div></div>
     <section class="sec"><h2>${t('reviews')}</h2>${rs && rs.length ? rs.map((r) => `<div class="box" style="margin-bottom:8px"><span class="stars">${stars(r.rating)}</span> <b>${esc(r.author_name || '')}</b><p style="margin:4px 0">${esc(r.body || '')}</p></div>`).join('') : `<p class="mut">${t('noReviews')}</p>`}<div id="rf"></div></section>
     ${rel.length ? `<section class="sec"><h2>${t('related')}</h2><div class="grid">${rel.map(TZ.card).join('')}</div></section>` : ''}</div>
