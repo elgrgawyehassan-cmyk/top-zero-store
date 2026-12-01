@@ -288,3 +288,54 @@
   }
   var app = document.getElementById('app'); if (app) { new MutationObserver(addMq).observe(app, { childList: true }); addMq(); }
 })();
+
+/* ===== cart reminder: floating mini-cart pill + gentle nudge ===== */
+(function () {
+  if (!window.TZ || !TZ.cart) return;
+  const AR = () => TZ.lang === 'ar';
+  const SKIP = ['cart', 'checkout'];
+  let pill = null, bubble = null, t = null, lastNudge = 0;
+
+  function build() {
+    pill = document.createElement('div');
+    pill.className = 'pill';
+    pill.id = 'pill';
+    pill.innerHTML = `<span class="pi">🛍</span><span class="pt"><b id="pillC"></b><small id="pillT"></small></span><button class="pb" id="pillB">${AR() ? 'اعرض السلة' : 'View cart'}</button><div class="nb" id="pillN"></div>`;
+    document.body.appendChild(pill);
+    bubble = pill.querySelector('#pillN');
+    const go = () => { location.href = 'cart.html'; };
+    pill.querySelector('#pillB').onclick = (e) => { e.stopPropagation(); go(); };
+    pill.addEventListener('click', go);
+  }
+  function data() {
+    const c = TZ.cart.get();
+    return { n: c.reduce((a, b) => a + b.qty, 0), v: c.reduce((a, b) => a + b.price * b.qty, 0) };
+  }
+  function sync() {
+    if (!pill) build();
+    const page = document.body.dataset.page || '';
+    const d = data();
+    if (!d.n || SKIP.includes(page)) { pill.classList.remove('on'); clearTimeout(t); return; }
+    pill.querySelector('#pillC').textContent = AR() ? `${d.n} ${d.n === 1 ? 'قطعة' : 'قطع'} في سلتك` : `${d.n} item${d.n > 1 ? 's' : ''} in your cart`;
+    pill.querySelector('#pillT').textContent = TZ.money(d.v);
+    pill.classList.add('on');
+    if (!t) t = setTimeout(nudge, 45000);
+  }
+  function nudge() {
+    t = null;
+    if (!pill || !pill.classList.contains('on')) return;
+    const now = Date.now();
+    if (now - lastNudge < 600000) return;
+    lastNudge = now;
+    bubble.textContent = AR() ? 'المنتج لسه مستنيك في السلة 👌' : 'Your item is still waiting in the cart 👌';
+    pill.classList.add('nudge');
+    bubble.classList.add('on');
+    setTimeout(() => { bubble.classList.remove('on'); pill.classList.remove('nudge'); }, 7000);
+  }
+  TZ.pillNudge = nudge; TZ.pillSync = sync;
+  const b = TZ.badges;
+  TZ.badges = function () { b.apply(null, arguments); try { sync(); } catch (e) {} };
+  document.addEventListener('DOMContentLoaded', () => setTimeout(sync, 400));
+  window.addEventListener('load', () => setTimeout(sync, 600));
+  setInterval(sync, 4000);
+})();
