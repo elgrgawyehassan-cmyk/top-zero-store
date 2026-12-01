@@ -370,7 +370,7 @@
     try { offers = (await TZ.products({ flag: 'sale' })).filter((x) => x.old_price && +x.old_price > +x.price); } catch (e) { offers = []; }
     if (!offers.length) { try { offers = (await TZ.products({ sort: 'new', limit: 40 })).filter((x) => x.old_price && +x.old_price > +x.price); } catch (e) { offers = []; } }
     let promo = '';
-    if (on && offers.length) {
+    if (false && on && offers.length) {
       const best = offers.slice().sort((a, b) => (1 - a.price / a.old_price) < (1 - b.price / b.old_price) ? 1 : -1)[0];
       const off = Math.round((1 - best.price / best.old_price) * 100);
       promo = `<a class="mega-promo" href="v2-shop.html?flag=sale"><span>${ar('خصم حتى', 'Up to')} ${off}%</span><b>${TZ.esc(TZ.L(best, 'name'))}</b><i>${ar(`خصومات على ${offers.length} ${offers.length === 1 ? 'منتج' : 'منتجات'} · شوف العروض`, `Offers on ${offers.length} item${offers.length > 1 ? 's' : ''} · see deals`)}</i></a>`;
@@ -469,4 +469,50 @@
   document.addEventListener('DOMContentLoaded', () => setTimeout(sync, 400));
   window.addEventListener('load', () => setTimeout(sync, 600));
   setInterval(sync, 4000);
+})();
+
+/* ===== offers bubble: floating circle with the live discount ===== */
+(function () {
+  const AR = () => TZ.lang === 'ar';
+  const SKIP = ['cart', 'checkout'];
+  let bub = null, pop = null, label = null;
+
+  async function build() {
+    if (bub) return;
+    let list = [];
+    try { list = (await TZ.products({ flag: 'sale' })).filter((x) => x.old_price && +x.old_price > +x.price); } catch (e) { list = []; }
+    if (!list.length) { try { list = (await TZ.products({ sort: 'new', limit: 40 })).filter((x) => x.old_price && +x.old_price > +x.price); } catch (e) { list = []; } }
+    if (!list.length) return;
+    let on = true;
+    try { const st = await TZ.settings(); on = !(st.links && st.links.offers === false); } catch (e) {}
+    if (!on) return;
+    const best = list.slice().sort((a, b) => (a.price / a.old_price) - (b.price / b.old_price))[0];
+    const off = Math.round((1 - best.price / best.old_price) * 100);
+
+    bub = document.createElement('button');
+    bub.type = 'button';
+    bub.className = 'off-bub';
+    bub.id = 'offBub';
+    bub.setAttribute('aria-label', AR() ? 'عروض' : 'Offers');
+    bub.innerHTML = `<span>${off}%</span><i>${AR() ? 'خصم' : 'off'}</i><em class="lbl">${AR() ? `خصم حتى ${off}%` : `Up to ${off}% off`}</em>`;
+
+    pop = document.createElement('div');
+    pop.className = 'off-pop';
+    pop.id = 'offPop';
+    pop.innerHTML = `<a class="mega-promo" href="v2-shop.html?flag=sale"><span>${AR() ? 'خصم حتى' : 'Up to'} ${off}%</span><b>${TZ.esc(TZ.L(best, 'name'))}</b><i>${AR() ? `خصومات على ${list.length} ${list.length === 1 ? 'منتج' : 'منتجات'} · شوف العروض` : `Offers on ${list.length} item${list.length > 1 ? 's' : ''} · see deals`}</i></a>`;
+
+    document.body.appendChild(bub);
+    document.body.appendChild(pop);
+    label = bub.querySelector('.lbl');
+
+    bub.onclick = (e) => { e.stopPropagation(); pop.classList.toggle('on'); };
+    document.addEventListener('click', (e) => { if (!pop.contains(e.target) && e.target !== bub) pop.classList.remove('on'); });
+
+    const page = document.body.dataset.page || '';
+    if (!SKIP.includes(page)) {
+      setTimeout(() => { bub.classList.add('on'); label.classList.add('on'); setTimeout(() => label.classList.remove('on'), 6000); }, 2500);
+    }
+  }
+  const boot = () => setTimeout(() => { build().catch(() => {}); }, 900);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
