@@ -93,3 +93,6 @@ body.adm::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none
 .pm{display:grid;gap:8px}.pr{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-bottom:1px solid #eee}.pr>span{font-weight:700;font-size:13px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg label{display:block;cursor:pointer}.seg input{position:absolute;opacity:0;pointer-events:none}.seg i{display:block;font-style:normal;font-size:13px;padding:7px 12px;border:1.5px solid #000;border-radius:999px;background:#fff}.seg input:checked+i{background:#b8f43c;font-weight:800}
 #rob{margin-bottom:10px}
+
+.admcr{padding:14px 12px;text-align:center;font-size:12px;font-weight:700;opacity:.7;color:#b8f43c}
+.sb h3 img{background:#fff}
