@@ -25,7 +25,7 @@
       about: () => `<section class="sec reveal c"><h2 style="justify-content:center">${esc(TZ.L(s.store, 'name'))}</h2><p style="max-width:640px;margin:auto">${esc(TZ.L(h, 'about'))}</p><p><a class="btn o" href="v2-about.html">${t('about')}</a></p></section>`,
       social: () => `<section class="sec reveal c"><h2 style="justify-content:center">${t('followUs')}</h2>${TZ.soc(s.store, 'big')}</section>`
     };
-    const heroImg = hero.image || (nw[0] ? (TZ.imgs(nw[0])[1] || TZ.img(nw[0])) : '');
+    const heroImg = hero.image || '';
     $('#app').innerHTML = `<div class="wrap"><div class="hero reveal${heroImg ? ' hasimg' : ''}" style="${heroImg ? `background-image:url('${esc(heroImg)}')` : ''}"><div class="in"><h1>${esc(TZ.L(hero, 'title'))}</h1><p>${esc(TZ.L(hero, 'sub'))}</p><a class="btn" href="${esc(hero.link || 'v2-shop.html')}">${esc(TZ.L(hero, 'btn'))}</a></div></div>${(h.sections || []).filter((x) => x.on && parts[x.id]).map((x) => parts[x.id]()).join('')}</div>`;
     TZ.reveal();
   };
