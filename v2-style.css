@@ -156,7 +156,12 @@ body{
   color:var(--fg);
   font-feature-settings:"ss01";
   overflow-x:hidden;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
 }
+#app{flex:1 0 auto}
+#ftr{flex:none;margin-top:auto}
 body::before{ /* paper grain */
   content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.045;
   background-image:radial-gradient(rgba(var(--fg-rgb),.9) 1px, transparent 1px);
