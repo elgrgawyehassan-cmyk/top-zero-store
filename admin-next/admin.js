@@ -93,7 +93,8 @@
   const TILE = { dashboard: 'li', orders: 'li', products: 'li' };
   V.home = async (view) => {
     const tabs = TABS.filter((t) => t[0] !== 'home' && allowed(t[2])); const canO = allowed('orders');
-    view.innerHTML = `<div class="hm"><div class="hsum" id="hs"></div><div class="tiles">${tabs.map((t) => `<a class="tile" href="#${t[0]}" data-tile="${t[0]}"><span class="ti">${ICO[t[0]] || '•'}</span><b>${esc(t[1])}</b><em class="tb" hidden></em></a>`).join('')}</div></div>`;
+    view.innerHTML = `<div class="hm"><div class="hsum" id="hs"></div><div class="tiles">${tabs.map((t) => `<a class="tile" href="#${t[0]}" data-tile="${t[0]}"><span class="ti">${ICO[t[0]] || '•'}</span><b>${esc(t[1])}</b><em class="tb" hidden></em></a>`).join('')}</div></div><div id="sohome"></div>`;
+    soHome();
     if (!canO) return;
     try { const d0 = new Date(); d0.setHours(0, 0, 0, 0);
       const [np, td] = await Promise.all([sb.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'pending'), sb.from('orders').select('total,status').gte('created_at', d0.toISOString())]);
@@ -580,9 +581,9 @@
     const unlock = () => { try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); } catch (e) {} };
     document.addEventListener('pointerdown', unlock, { once: false });
     const beep = () => { if (!snd()) return; unlock(); if (!ctx) return; [[880, 0], [1175, 0.18], [1568, 0.36]].forEach(([f, t]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.35, ctx.currentTime + t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.22); o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.25); }); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); };
-    const bell = document.createElement('button'); bell.id = 'bell'; bell.className = 'bell'; bell.type = 'button'; const paint = () => { bell.textContent = snd() ? '🔔' : '🔕'; bell.title = snd() ? 'صوت التنبيه شغال' : 'صوت التنبيه متوقف'; }; paint();
-    bell.onclick = () => { localStorage.setItem('tz_snd', snd() ? '0' : '1'); paint(); unlock(); if (snd()) { beep(); if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } };
-    const mt = document.querySelector('.mtop'); if (mt) mt.appendChild(bell); const sbn = document.querySelector('#sb h3'); if (sbn) sbn.appendChild(bell.cloneNode(true)).onclick = bell.onclick;
+    const sndb = document.createElement('button'); sndb.id = 'sndb'; sndb.className = 'bell'; sndb.type = 'button'; const paint = () => { sndb.textContent = snd() ? '🔊' : '🔇'; sndb.title = snd() ? 'صوت التنبيه شغال' : 'صوت التنبيه متوقف'; }; paint();
+    sndb.onclick = () => { localStorage.setItem('tz_snd', snd() ? '0' : '1'); paint(); unlock(); if (snd()) { beep(); if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } };
+    const mt = document.querySelector('.mtop'); if (mt) mt.appendChild(sndb); const sbn = document.querySelector('#sb h3'); if (sbn) sbn.appendChild(sndb.cloneNode(true)).onclick = sndb.onclick;
     const tick = async () => {
       const r = await sb.from('orders').select('order_no,customer_name,total,status').order('order_no', { ascending: false }).limit(15); if (r.error) return;
       const np = r.data.filter((o) => o.status === 'pending').length; const mx = r.data[0] ? r.data[0].order_no : 0;
@@ -600,6 +601,69 @@
     tick(); setInterval(tick, 20000);
   }
 
+  /* ---------- SOLD-OUT ALERTS (bell panel + notification bar + home panel) ---------- */
+  let SO = { seen: null, alerts: [] };
+  const soSave = async () => { try { await sb.from('settings').upsert({ key: 'private_soldout', value: SO, updated_at: new Date().toISOString() }); } catch (e) {} };
+  const soUnread = () => SO.alerts.filter((a) => !a.read).length;
+  const soBeep = () => { if (localStorage.getItem('tz_snd') === '0') return; try { const c = new (window.AudioContext || window.webkitAudioContext)(); [[660, 0], [440, 0.16]].forEach(([f, t]) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, c.currentTime + t); g.gain.exponentialRampToValueAtTime(0.3, c.currentTime + t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + t + 0.2); o.connect(g); g.connect(c.destination); o.start(c.currentTime + t); o.stop(c.currentTime + t + 0.22); }); } catch (e) {} if (navigator.vibrate) navigator.vibrate([120, 80, 120]); };
+  function soPaint() {
+    const n = soUnread(); const b = document.getElementById('bell');
+    if (b) { let t = b.querySelector('.nb'); if (!t) { t = document.createElement('b'); t.className = 'nb'; b.appendChild(t); } t.textContent = n || ''; t.hidden = !n; b.title = n ? n + ' إشعار' : 'الإشعارات'; }
+    soBar();
+  }
+  function soBar() {
+    let b = document.getElementById('tzbar'); const n = soUnread(); const mn = document.querySelector('.mn');
+    if (!n || !mn) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'tzbar'; b.className = 'nbar'; mn.insertBefore(b, document.getElementById('vw')); }
+    const names = SO.alerts.filter((a) => !a.read).slice(0, 3).map((a) => a.name).join('، ');
+    b.innerHTML = `<span>⚠️ خلص من المخزون: ${esc(names)}${n > 3 ? ' (+' + (n - 3) + ')' : ''}</span><span class="nbx"><button class="btn sm" id="tzbo">عرض</button><button class="x" id="tzbx" aria-label="إغلاق">✕</button></span>`;
+    const o = document.getElementById('tzbo'); if (o) o.onclick = () => soPanel(true);
+    const x = document.getElementById('tzbx'); if (x) x.onclick = () => b.remove();
+  }
+  function soPanel(keepOpen) {
+    const old = document.getElementById('npanel'); if (old) { old.remove(); if (!keepOpen) return; }
+    const p = document.createElement('div'); p.id = 'npanel'; p.className = 'npanel';
+    const list = SO.alerts.slice().reverse();
+    p.innerHTML = `<div class="nh"><b>الإشعارات</b><button class="x" id="npc" aria-label="إغلاق">✕</button></div><div class="nl">${list.length ? list.map((a) => `<div class="ni ${a.read ? '' : 'un'}"><div><b>${esc(a.name)}</b><small>خلص من المخزون • ${dt(a.at)}</small></div><button class="btn o sm" data-done="${esc(a.id)}">${a.read ? 'مقروء' : 'تم'}</button></div>`).join('') : '<p class="mut" style="padding:12px">مفيش إشعارات.</p>'}</div>${list.length ? '<div class="nf"><button class="btn o sm" id="npall">تحديد الكل كمقروء</button><button class="btn o sm" id="npclr">مسح المقروء</button></div>' : ''}`;
+    document.body.appendChild(p);
+    const c = document.getElementById('npc'); if (c) c.onclick = () => p.remove();
+    p.querySelectorAll('[data-done]').forEach((b) => (b.onclick = async () => { const a = SO.alerts.find((x) => x.id === b.dataset.done); if (a) { a.read = true; await soSave(); soPaint(); soPanel(true); } }));
+    const al = document.getElementById('npall'); if (al) al.onclick = async () => { SO.alerts.forEach((a) => (a.read = true)); await soSave(); soPaint(); soPanel(true); };
+    const cl = document.getElementById('npclr'); if (cl) cl.onclick = async () => { SO.alerts = SO.alerts.filter((a) => !a.read); await soSave(); soPaint(); soPanel(true); };
+  }
+  async function soHome() {
+    const box = document.getElementById('sohome'); if (!box) return;
+    const [av, pr] = await Promise.all([sb.from('variant_availability').select('product_id,available'), sb.from('products').select('id,name_ar,name_en,status')]);
+    if (av.error || pr.error) return;
+    const tot = {}; (av.data || []).forEach((r) => { tot[r.product_id] = (tot[r.product_id] || 0) + (r.available || 0); });
+    const out = (pr.data || []).filter((p) => p.status === 'out_of_stock' || tot[p.id] === 0);
+    box.innerHTML = out.length ? `<div class="pnl"><h3>⚠️ منتجات خلصت (ظاهرة للعملاء باسم «غير متوفر»)</h3><p class="mut" style="margin-top:0">المنتج بيفضل ظاهر في المتجر باسم «غير متوفر» لحد ما تحذفه من قسم المنتجات.</p><table class="tbl"><tr><th>المنتج</th><th>الحالة</th></tr>${out.slice(0, 20).map((p) => `<tr><td>${esc(p.name_ar || p.name_en)}</td><td><span class="pill st-cancelled">غير متوفر</span></td></tr>`).join('')}</table></div>` : `<div class="pnl"><h3>المخزون</h3><p class="mut">كل المنتجات متوفرة دلوقتي.</p></div>`;
+  }
+  function startStockAlerts() {
+    const bell = document.createElement('button'); bell.id = 'bell'; bell.className = 'bell'; bell.type = 'button'; bell.textContent = '🔔'; bell.title = 'الإشعارات';
+    bell.onclick = () => soPanel();
+    const mt = document.querySelector('.mtop'); if (mt) mt.appendChild(bell);
+    const sbn = document.querySelector('#sb h3'); if (sbn) { const c = document.createElement('button'); c.className = 'bell'; c.type = 'button'; c.textContent = '🔔'; c.onclick = () => soPanel(); sbn.appendChild(c); }
+    let first = true;
+    const tick = async () => {
+      const [av, pr] = await Promise.all([sb.from('variant_availability').select('product_id,available'), sb.from('products').select('id,name_ar,name_en')]);
+      if (av.error || pr.error) return;
+      const tot = {}; (av.data || []).forEach((r) => { tot[r.product_id] = (tot[r.product_id] || 0) + (r.available || 0); });
+      const nm = {}; (pr.data || []).forEach((p) => { nm[p.id] = p.name_ar || p.name_en || 'منتج'; });
+      if (SO.seen === null) { try { const r = await sb.from('settings').select('value').eq('key', 'private_soldout').maybeSingle(); const v = r.data && r.data.value; if (v && v.seen) SO = { seen: v.seen, alerts: v.alerts || [] }; } catch (e) {} }
+      const prev = SO.seen || {}, fresh = [];
+      Object.keys(tot).forEach((pid) => { const now = tot[pid], was = prev[pid]; if (now <= 0 && (was === undefined || was > 0) && !SO.alerts.some((a) => a.pid === pid && !a.read)) fresh.push(pid); });
+      SO.alerts = SO.alerts.filter((a) => tot[a.pid] !== undefined && !(tot[a.pid] > 0));
+      fresh.forEach((pid) => SO.alerts.push({ id: 'a' + Date.now() + Math.random().toString(36).slice(2, 6), pid, name: nm[pid] || 'منتج', at: new Date().toISOString(), read: false }));
+      SO.seen = tot;
+      if (fresh.length && !first) { soBeep(); toast('⚠️ خلص من المخزون: ' + fresh.map((pid) => nm[pid] || 'منتج').join('، ')); if ('Notification' in window && Notification.permission === 'granted' && document.hidden) new Notification('منتج خلص من المخزون', { body: fresh.map((pid) => nm[pid] || 'منتج').join('، '), icon: '../assets/logo-new.svg' }); }
+      first = false;
+      if (fresh.length) await soSave();
+      soPaint();
+    };
+    tick(); setInterval(tick, 30000);
+  }
+
   /* ---------- VIEW-ONLY LOCK (server RLS is the real guard; this hides the controls) ---------- */
   (() => { const keep = (e) => (!e.closest('.mdl') && e.closest('.toolbar,#sb,.mtop,.pager')) || e.matches('#pp,#pn,#cx,[data-keep]') || /^(إغلاق|إلغاء|✕|×|طباعة|فاتورة|إيصال)/.test(e.textContent.trim());
     const lock = (n) => { if (!window.__ro || n.nodeType !== 1) return; n.querySelectorAll('button,input,select,textarea').forEach((e) => { if (keep(e)) return; if (e.tagName === 'BUTTON') e.style.display = 'none'; else e.disabled = true; }); if (n.matches && n.matches('button') && !keep(n)) n.style.display = 'none'; };
@@ -612,7 +676,7 @@
     const sbx = $('#sb'), ovx = $('#ov'); const setOpen = (o) => { sbx.classList.toggle('open', o); ovx.classList.toggle('on', o); }; $('#mb').onclick = () => setOpen(!sbx.classList.contains('open')); ovx.onclick = () => setOpen(false); sbx.addEventListener('click', (e) => { if (e.target.closest('a')) setOpen(false); });
     $('#lo').onclick = async () => { await sb.auth.signOut(); location.reload(); };
     const go = async () => { const k = cur(); const t = nav.find((x) => x[0] === k) || nav[0]; $$('.sb a[data-t]').forEach((a) => a.classList.toggle('on', a.dataset.t === t[0])); $('#sb').classList.remove('open'); $('#ov').classList.remove('on'); $('#mt').textContent = t[1]; $('#bkh').hidden = t[0] === 'home'; window.scrollTo(0, 0); if (chan && t[0] !== 'chats') { sb.removeChannel(chan); chan = null; } const v = $('#vw'); window.__ro = role !== 'owner' && t[2] && t[2] !== 'owner' && lvl(t[2]) === 'view'; v.innerHTML = '<p class="mut">جاري التحميل...</p>'; try { await V[t[0]](v); } catch (e) { fail(e); } };
-    window.onhashchange = go; go(); startAlerts();
+    window.onhashchange = go; go(); startAlerts(); startStockAlerts();
   }
   function loginView(msg2) {
     root.innerHTML = `<div class="login"><h2 style="margin-top:0">لوحة تحكم TOP ZERO</h2><form class="f" id="lf"><input type="email" id="le" placeholder="الإيميل" required><input type="password" id="lp" placeholder="كلمة المرور" required><div id="lm">${msg2 ? `<div class="msg err">${esc(msg2)}</div>` : ''}</div><button class="btn block">دخول</button></form><p class="mut c" style="font-size:12px">هذه الصفحة للمسؤولين فقط. الدخول بإيميل وكلمة مرور.</p></div>`;
