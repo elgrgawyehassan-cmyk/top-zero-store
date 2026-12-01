@@ -363,9 +363,19 @@
     if (!cats.length) return;
     link.dataset.mega = '1';
     link.classList.add('hasmega');
+    /* promo card only when a real discount is live */
+    let offers = [];
+    try { offers = (await TZ.products({ flag: 'sale' })).filter((x) => x.old_price && +x.old_price > +x.price); } catch (e) { offers = []; }
+    if (!offers.length) { try { offers = (await TZ.products({ sort: 'new', limit: 40 })).filter((x) => x.old_price && +x.old_price > +x.price); } catch (e) { offers = []; } }
+    let promo = '';
+    if (offers.length) {
+      const best = offers.slice().sort((a, b) => (1 - a.price / a.old_price) < (1 - b.price / b.old_price) ? 1 : -1)[0];
+      const off = Math.round((1 - best.price / best.old_price) * 100);
+      promo = `<a class="mega-promo" href="v2-shop.html?flag=sale"><span>${ar('خصم حتى', 'Up to')} ${off}%</span><b>${TZ.esc(TZ.L(best, 'name'))}</b><i>${ar(`خصومات على ${offers.length} ${offers.length === 1 ? 'منتج' : 'منتجات'} · شوف العروض`, `Offers on ${offers.length} item${offers.length > 1 ? 's' : ''} · see deals`)}</i></a>`;
+    }
     const p = document.createElement('div');
-    p.className = 'mega';
-    p.innerHTML = `<div class="mega-in"><div class="mega-cols"><b>${ar('تسوق حسب القسم', 'Shop by category')}</b>${cats.map((c) => `<a href="v2-shop.html?cat=${encodeURIComponent(c.slug)}">${TZ.esc(TZ.L(c, 'name'))}</a>`).join('')}<a class="all" href="v2-shop.html">${ar('كل المنتجات ←', 'All products →')}</a></div><a class="mega-promo" href="v2-shop.html?flag=sale"><span>${ar('عروض', 'Sale')}</span><b>${ar('خصومات على المجموعة', 'Deals on the collection')}</b><i>${ar('شوف العروض', 'See the offers')}</i></a></div>`;
+    p.className = 'mega' + (promo ? '' : ' nopromo');
+    p.innerHTML = `<div class="mega-in"><div class="mega-cols"><b>${ar('تسوق حسب القسم', 'Shop by category')}</b>${cats.map((c) => `<a href="v2-shop.html?cat=${encodeURIComponent(c.slug)}">${TZ.esc(TZ.L(c, 'name'))}</a>`).join('')}<a class="all" href="v2-shop.html">${ar('كل المنتجات ←', 'All products →')}</a></div>${promo}</div>`;
     const hd = link.closest('header') || nav.parentElement;
     hd.appendChild(p);
     let t;
