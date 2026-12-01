@@ -468,3 +468,24 @@ body.noscroll{overflow:hidden}
 .chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .chip input{accent-color:var(--fg)}
 .mega-cols{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));max-width:520px}
+
+/* ===== cart reminder pill ===== */
+.pill{position:fixed;left:50%;bottom:18px;transform:translate(-50%,150%);z-index:110;display:flex;align-items:center;gap:12px;background:var(--fg);color:var(--bg);border-radius:999px;padding:9px 10px 9px 18px;box-shadow:0 18px 44px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:transform .38s cubic-bezier(.2,.8,.2,1),opacity .3s;cursor:pointer;max-width:calc(100vw - 40px)}
+.pill.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+.pill .pi{font-size:18px;line-height:1}
+.pill .pt{display:grid;line-height:1.25}
+.pill .pt b{font-size:13px;font-weight:800}
+.pill .pt small{font-size:12px;opacity:.75;font-weight:700}
+.pill .pb{border:0;background:var(--lime);color:var(--on-lime);font-family:inherit;font-weight:800;font-size:13px;padding:9px 16px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.pill .pb:hover{background:var(--lime-d)}
+.pill.nudge{animation:pillPulse 1.2s ease 2}
+@keyframes pillPulse{0%,100%{box-shadow:0 18px 44px rgba(0,0,0,.3)}50%{box-shadow:0 18px 44px rgba(0,0,0,.3),0 0 0 8px rgba(184,244,60,.35)}}
+.pill .nb{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translate(-50%,6px);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:8px 14px;font-size:13px;font-weight:700;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.pill .nb.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:600px){
+  .pill{left:auto;right:12px;bottom:14px;transform:translateY(150%);max-width:calc(100vw - 100px);padding:8px 8px 8px 14px;gap:8px}
+  .pill.on{transform:translateY(0)}
+  .pill .pb{padding:8px 12px;font-size:12px}
+  .pill .pt b{font-size:12px}
+  body:has(.sticky-buy) .pill{bottom:76px}
+}
