@@ -288,3 +288,39 @@
   }
   var app = document.getElementById('app'); if (app) { new MutationObserver(addMq).observe(app, { childList: true }); addMq(); }
 })();
+
+
+/* ============ v2 "ATELIER" motion layer ============ */
+(() => {
+  const hd = document.querySelector('.hd');
+  const hero = document.querySelector('.hero');
+  const bar = document.createElement('div');
+  bar.id = 'v2prog';
+  bar.style.cssText = 'position:fixed;top:0;inset-inline-start:0;height:3px;width:0;background:var(--lime);z-index:200;transition:width .12s linear;pointer-events:none';
+  document.body.appendChild(bar);
+  const onScroll = () => {
+    const y = window.scrollY || 0;
+    if (hd) hd.classList.toggle('stuck', y > 40);
+    if (hero) hero.style.setProperty('--py', Math.min(y * 0.22, 90) + 'px');
+    const h = document.documentElement.scrollHeight - window.innerHeight;
+    bar.style.width = (h > 0 ? (y / h) * 100 : 0) + '%';
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  onScroll();
+  const st = document.createElement('style');
+  st.textContent = '.hero .in{transform:translateY(var(--py,0));transition:transform .1s linear}';
+  document.head.appendChild(st);
+  // reveal on scroll for anything the app adds later
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    const scan = () => document.querySelectorAll('.reveal:not(.in)').forEach((el) => io.observe(el));
+    scan();
+    new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+  }
+  // number count-up for stat blocks
+  document.querySelectorAll('[data-count]').forEach((el) => {
+    const to = +el.dataset.count; let n = 0;
+    const t = setInterval(() => { n += Math.max(1, Math.round(to / 24)); if (n >= to) { n = to; clearInterval(t); } el.textContent = n; }, 28);
+  });
+})();
