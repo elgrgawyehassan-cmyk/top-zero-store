@@ -324,3 +324,19 @@
     const t = setInterval(() => { n += Math.max(1, Math.round(to / 24)); if (n >= to) { n = to; clearInterval(t); } el.textContent = n; }, 28);
   });
 })();
+
+/* ===== v2 link guard: keep preview links inside the v2 copy ===== */
+(function () {
+  const PAGES = ['index', 'shop', 'product', 'cart', 'checkout', 'account', 'wishlist', 'track', 'about', 'contact', 'faq', 'privacy', 'terms', 'shipping', 'landing', 'invoice', 'admin'];
+  const fix = (a) => {
+    const h = a.getAttribute('href'); if (!h) return;
+    const m = /^([A-Za-z0-9_-]+)\.html(\?.*)?$/.exec(h);
+    if (!m) return;
+    const n = m[1].toLowerCase();
+    if (n.indexOf('v2-') === 0 || PAGES.indexOf(n) < 0) return;
+    a.setAttribute('href', 'v2-' + h);
+  };
+  const run = () => { try { document.querySelectorAll('a[href]').forEach(fix); } catch (e) {} };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+  new MutationObserver(run).observe(document.documentElement, { childList: true, subtree: true });
+})();
