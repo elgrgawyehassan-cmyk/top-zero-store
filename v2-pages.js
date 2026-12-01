@@ -40,8 +40,31 @@
     if (q) TZ.track('Search', { fb: { search_string: q } });
     const url = (p) => { const u = new URLSearchParams(location.search); Object.entries(p).forEach(([k, v]) => (v ? u.set(k, v) : u.delete(k))); return 'v2-shop.html?' + u; };
     const tree = cats.filter((c) => !c.parent_id).map((c) => `<a class="${slug === c.slug ? 'on' : ''}" href="${url({ cat: c.slug, q: '' })}">${esc(TZ.L(c, 'name'))}</a>${cats.filter((x) => x.parent_id === c.id).map((x) => `<a class="sub ${slug === x.slug ? 'on' : ''}" href="${url({ cat: x.slug, q: '' })}">${esc(TZ.L(x, 'name'))}</a>`).join('')}`).join('');
-    $('#app').innerHTML = `<div class="wrap"><div class="shop"><aside class="side"><a class="${!slug ? 'on' : ''}" href="v2-shop.html">${t('all')}</a>${tree}</aside><div><div class="bar"><b>${esc(q ? '"' + q + '"' : cur ? TZ.L(cur, 'name') : t('all'))} <span class="mut">(${rows.length})</span></b><select id="so"><option value="new">${t('newest')}</option><option value="best">${t('best')}</option><option value="asc">${t('priceAsc')}</option><option value="desc">${t('priceDesc')}</option></select></div>${rows.length ? `<div class="grid">${rows.map(TZ.card).join('')}</div>` : `<p class="c mut">${t('noProducts')}</p>`}</div></div></div>`;
+    $('#app').innerHTML = `<div class="wrap"><div class="shop"><aside class="side"><a class="${!slug ? 'on' : ''}" href="v2-shop.html">${t('all')}</a>${tree}</aside><div><div class="bar"><b>${esc(q ? '"' + q + '"' : cur ? TZ.L(cur, 'name') : t('all'))} <span class="mut" id="pcnt">(${rows.length})</span></b><select id="so"><option value="new">${t('newest')}</option><option value="best">${t('best')}</option><option value="asc">${t('priceAsc')}</option><option value="desc">${t('priceDesc')}</option></select></div><div class="fbar" id="fbar"></div>${rows.length ? `<div class="grid" id="pgrid">${rows.map(TZ.card).join('')}</div>` : `<p class="c mut">${t('noProducts')}</p>`}</div></div></div>`;
     $('#so').value = sort; $('#so').onchange = (e) => (location.href = url({ sort: e.target.value }));
+
+    /* client-side filters: size, price band, in-stock */
+    const sz = [...new Set(rows.flatMap((p) => (p.product_variants || []).map((v) => v.size)).filter((x) => x && x !== '-'))];
+    const A = TZ.lang === 'ar'; const bands = [[0, 600, A ? 'أقل من ٦٠٠ ج.م' : 'Under 600'], [600, 1200, A ? '٦٠٠ – ١٢٠٠ ج.م' : '600 - 1200'], [1200, 1e9, A ? 'فوق ١٢٠٠ ج.م' : 'Over 1200']];
+    let fS = '', fB = -1, fStk = false;
+    const fb = $('#fbar');
+    fb.innerHTML = `<div class="chips">${sz.map((x) => `<button class="chip" data-sz="${esc(x)}">${esc(x)}</button>`).join('')}</div><div class="chips">${bands.map(([a, b, lb], i) => `<button class="chip" data-b="${i}">${lb}</button>`).join('')}<label class="chip"><input type="checkbox" id="fstk"> ${TZ.lang === 'ar' ? 'المتوفر فقط' : 'In stock only'}</label></div>`;
+    const paint = () => {
+      const list = rows.filter((p) => {
+        const vs = p.product_variants || [];
+        if (fS && !vs.some((v) => v.size === fS && v.n > 0)) return false;
+        if (fB >= 0 && (+p.price < bands[fB][0] || +p.price > bands[fB][1])) return false;
+        if (fStk && !vs.some((v) => v.n > 0)) return false;
+        return true;
+      });
+      const g = $('#pgrid'); if (g) g.innerHTML = list.length ? list.map(TZ.card).join('') : `<p class="c mut">${t('noProducts')}</p>`;
+      const c = $('#pcnt'); if (c) c.textContent = '(' + list.length + ')';
+      TZ.$$('#fbar .chip').forEach((x) => { x.classList.toggle('on', (x.dataset.sz && x.dataset.sz === fS) || (x.dataset.b !== undefined && +x.dataset.b === fB)); });
+      TZ.reveal();
+    };
+    TZ.$$('#fbar [data-sz]').forEach((b) => (b.onclick = () => { fS = fS === b.dataset.sz ? '' : b.dataset.sz; paint(); }));
+    TZ.$$('#fbar [data-b]').forEach((b) => (b.onclick = () => { const i = +b.dataset.b; fB = fB === i ? -1 : i; paint(); }));
+    const st = $('#fstk'); if (st) st.onchange = () => { fStk = st.checked; paint(); };
     TZ.reveal();
   };
 
