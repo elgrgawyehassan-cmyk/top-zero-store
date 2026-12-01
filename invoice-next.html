@@ -15,7 +15,7 @@ if(error||!o){v.textContent='سجل الدخول من لوحة التحكم أو
 const st=(await sb.from('settings').select('value').eq('key','store').maybeSingle()).data;const s=(st&&st.value)||{};
 const rc=q.get('f')==='receipt';
 const mm=n=>Number(n).toLocaleString('ar-EG')+' ج.م';
-v.innerHTML=`<div class="${rc?'rc':'a4'}"><div class="hd"><div><h1>${e(s.name_en||'TOP ZERO')}</h1><small>${e(s.tagline_ar||'')} | ${e(s.email||'')} | ${e(s.whatsapp||'')}</small></div><img src="${C.LOGO||'assets/logo-new.svg'}"></div>
+v.innerHTML=`<div class="${rc?'rc':'a4'}"><div class="hd"><div><h1>${e(s.name_en||'TOP ZERO')}</h1><small>${e(s.tagline_ar||'')} | ${e(s.email||'')} | ${e(s.whatsapp||'')}</small></div><img src="${e(s.logo||'assets/logo.svg')}"></div>
 <p><b>فاتورة رقم #<span class="c">${o.order_no}</span></b><br>التاريخ: <span class="c">${new Date(o.created_at).toLocaleString('ar-EG')}</span><br>العميل: <span class="c">${e(o.customer_name)}</span> - <span class="c">${e(o.phone)}</span><br>العنوان: <span class="c">${e(o.governorate)} ${e(o.city||'')} ${e(o.address)}</span></p>
 <table><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>${o.order_items.map(i=>`<tr class="ln"><td><span class="c">${e(i.name)}</span><br><small>${e(i.color)} / ${e(i.size)}</small></td><td><span class="c num q">${i.qty}</span></td><td><span class="c num p">${Number(i.unit_price)}</span></td><td class="lt"></td></tr>`).join('')}</table>
 <div class="tot">المنتجات: <span id="sb"></span><br>الخصم${o.coupon_code?' ('+e(o.coupon_code)+')':''}: <span class="c num" id="ds">${Number(o.discount)}</span><br>الشحن: <span class="c num" id="sh">${Number(o.shipping)}</span><br><b style="font-size:1.2em">الإجمالي: <span id="tt"></span></b><br>الدفع: عند الاستلام</div>
