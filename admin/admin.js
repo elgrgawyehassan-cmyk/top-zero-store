@@ -402,7 +402,7 @@
 
   /* ---------- APPEARANCE: colors + font ---------- */
   const FONTS = ['Cairo', 'Tajawal', 'Almarai', 'IBM Plex Sans Arabic', 'Noto Kufi Arabic'];
-  const TH_DEF = { accent: '#b8f43c', accent2: '#9ad81f', dark: '#0b0b0b', bg: '#ffffff', font: 'Cairo' };
+  const TH_DEF = { accent: '#b8f43c', accent2: '#9ad81f', dark: '#0b0b0b', bg: '#ffffff', red: '#e11d2e', font: 'Cairo' };
   V.look = async (view) => {
     const th = Object.assign({}, TH_DEF, await getSet('theme'));
     const row = (k, l, h) => `<div style="margin:10px 0"><label>${esc(l)}</label><div style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="color" data-c="${k}" value="${esc(th[k] || '#000000')}" style="width:56px;height:40px;padding:2px;border:1px solid #ddd;border-radius:8px"><input data-x="${k}" value="${esc(th[k] || '')}" dir="ltr" style="flex:1"><span data-sv="${k}" style="width:40px;height:40px;border-radius:8px;border:1px solid #ddd;background:${esc(th[k] || '#fff')}"></span></div><small class="mut">${esc(h || '')}</small></div>`;
