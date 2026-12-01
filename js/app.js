@@ -17,7 +17,8 @@
     en: { home: 'Home', shop: 'Shop', about: 'About', contact: 'Contact', faq: 'FAQ', privacy: 'Privacy Policy', terms: 'Terms & Conditions', shipping: 'Shipping Policy', search: 'Search products', account: 'Account', wishlist: 'Wishlist', cart: 'Cart', all: 'All products', sort: 'Sort', newest: 'Newest', priceAsc: 'Price: low to high', priceDesc: 'Price: high to low', best: 'Best sellers', cats: 'Categories', latest: 'New arrivals', bestSellers: 'Best sellers', featured: 'Featured', offers: 'Offers & deals', viewAll: 'View all', addCart: 'Add to cart', buyNow: 'Buy now', color: 'Color', size: 'Size', qty: 'Quantity', inStock: 'In stock', outStock: 'Out of stock', onlyLeft: 'Only {n} left', pickOpts: 'Choose color and size', added: 'Added to cart', empty: 'Your cart is empty', subtotal: 'Subtotal', discount: 'Discount', shippingFee: 'Shipping', total: 'Total', coupon: 'Coupon code', apply: 'Apply', checkout: 'Checkout', name: 'Full name', phone: 'Mobile number', phone2: 'Second mobile number (optional)', gov: 'Governorate', city: 'City / area', address: 'Detailed address', notes: 'Delivery notes (optional)', payment: 'Payment method', cod: 'Cash on delivery', placeOrder: 'Place order', orderDone: 'Your order was received', orderNo: 'Order number', willContact: 'We will contact you to confirm your order.', related: 'You may also like', reviews: 'Reviews', noReviews: 'No reviews yet', writeReview: 'Write a review', reviewNote: 'Reviews appear after admin approval', send: 'Send', login: 'Log in', signup: 'Sign up', logout: 'Log out', email: 'Email', password: 'Password', myOrders: 'My orders', addresses: 'My addresses', profile: 'Profile', save: 'Save', delete: 'Delete', status_pending: 'Pending', status_confirmed: 'Confirmed', status_processing: 'Processing', status_shipped: 'Shipped', status_delivered: 'Delivered', status_cancelled: 'Cancelled', status_returned: 'Returned', track: 'Track an order', trackHint: 'Enter order number and mobile', notFound: 'No order matches these details', demo: 'Demo mode: the store is not connected to a database yet (see SETUP.md). Data shown is sample only.', needLogin: 'Please log in first', noProducts: 'No products', cookieTxt: 'We use cookies to improve your experience and measure ads. You can reject the optional ones.', accept: 'Accept', reject: 'Reject optional', followUs: 'Follow us', chatTitle: 'TOP ZERO assistant', chatHi: 'Hi! Ask me about products or orders.', chatPh: 'Type your message...', chatOff: 'Chat is unavailable until the store is connected to its database.', rights: 'All rights reserved', loading: 'Loading...', err: 'Something went wrong, try again', soon: 'Soon', addFav: 'Add to wishlist', cur: 'EGP', pcs: 'pcs', free: 'Free', shipUnavail: 'Shipping to this governorate is not available right now', fromPrice: 'From', share: 'Share', msgSent: 'Sent', ordersEmpty: 'No orders yet', fav_empty: 'Wishlist is empty', features: 'Features', choose: 'Choose', cities: 'City', tapTrack: 'Track' }
   };
   TZ.lang = LS('tz_lang', 'ar');
-  TZ.t = (k, v) => { let s = (D[TZ.lang] && D[TZ.lang][k]) || D.en[k] || k; if (v) for (const x in v) s = s.replace('{' + x + '}', v[x]); return s; };
+  TZ.texts = {};
+  TZ.t = (k, v) => { let s = (TZ.texts[k] && TZ.texts[k][TZ.lang]) || (D[TZ.lang] && D[TZ.lang][k]) || D.en[k] || k; if (v) for (const x in v) s = s.replace('{' + x + '}', v[x]); return s; };
   TZ.L = (o, f) => (o ? (TZ.lang === 'ar' ? o[f + '_ar'] || o[f + '_en'] : o[f + '_en'] || o[f + '_ar']) : '');
   TZ.money = (n) => Number(n || 0).toLocaleString(TZ.lang === 'ar' ? 'ar-EG' : 'en-US', { maximumFractionDigits: 2 }) + ' ' + TZ.t('cur');
   const langHooks = [];
@@ -43,7 +44,7 @@
     if (_set) return _set;
     if (TZ.demo) return (_set = DEMO_SET);
     const { data } = await TZ.db.from('settings').select('key,value');
-    _set = Object.assign({}, DEMO_SET); (data || []).forEach((r) => (_set[r.key] = r.value)); return _set;
+    _set = Object.assign({}, DEMO_SET); (data || []).forEach((r) => (_set[r.key] = r.value)); TZ.settingsCache = _set; return _set;
   };
   TZ.categories = async () => {
     if (_cats) return _cats;
@@ -140,17 +141,45 @@
     TZ.$('#ckY', el).onclick = () => set(true); TZ.$('#ckN', el).onclick = () => set(false);
   }
 
+  /* ---------- theme (colors + font from admin) ---------- */
+  function applyTheme(th) {
+    th = th || {};
+    const hx = (h) => { h = String(h || '').trim(); if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(h)) return null; if (h.length === 4) h = '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3]; return h.toLowerCase(); };
+    const rg = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const mx = (a, b, t) => { const A = rg(a), B = rg(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+    const accent = hx(th.accent) || '#b8f43c', dark = hx(th.dark) || '#0b0b0b', bg = hx(th.bg) || '#ffffff';
+    const accent2 = hx(th.accent2) || mx(accent, '#000000', 0.18), red = hx(th.red) || '#e11d2e';
+    const lum = (h) => { const c = rg(h).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+    const r = document.documentElement.style;
+    r.setProperty('--lime', accent); r.setProperty('--lime-d', accent2); r.setProperty('--fg', dark); r.setProperty('--bg', bg); r.setProperty('--red', red);
+    r.setProperty('--on-lime', lum(accent) > 0.45 ? dark : bg);
+    r.setProperty('--lime-soft', mx(bg, accent, 0.12));
+    r.setProperty('--line', mx(bg, dark, 0.10)); r.setProperty('--soft', mx(bg, dark, 0.03)); r.setProperty('--mut', mx(bg, dark, 0.60));
+    r.setProperty('--bg-rgb', rg(bg).join(',')); r.setProperty('--fg-rgb', rg(dark).join(','));
+    if (th.font) {
+      if (!document.getElementById('tzfont')) { const l = document.createElement('link'); l.id = 'tzfont'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(th.font).replace(/%20/g, '+') + ':wght@400;600;700;800&display=swap'; document.head.appendChild(l); }
+      document.body.style.fontFamily = "'" + th.font + "','Cairo','Inter',system-ui,sans-serif";
+    }
+  }
+
   /* ---------- layout ---------- */
   TZ.layout = async () => {
-    const s = await TZ.settings(), st = s.store || {};
-    const logo = 'assets/logo-new.svg';
+    const s = await TZ.settings(), st = s.store || {}; TZ.texts = s.texts || {};
+    applyTheme(s.theme);
+    const logo = st.logo || 'assets/logo.svg';
+    { let ic = document.querySelector('link[rel=icon]'); if (ic && st.logo) ic.href = st.logo; }
     document.documentElement.style.setProperty('--logo', `url("${new URL(logo, document.baseURI).href}")`);
     if (!TZ.$('.wm')) { const w = document.createElement('div'); w.className = 'wm'; document.body.prepend(w); }
     const page = document.body.dataset.page, a = (id, k) => `<a href="${id}" class="${page === id.split('.')[0] ? 'on' : ''}">${TZ.t(k)}</a>`;
+    const LK = s.links || {}, lbl = (o) => TZ.esc(TZ.lang === 'ar' ? (o.ar || o.en || '') : (o.en || o.ar || ''));
+    const navList = Array.isArray(LK.nav) && LK.nav.length ? LK.nav : null;
+    const navHtml = navList ? navList.filter((x) => x && x.url).map((x) => `<a href="${TZ.esc(x.url)}" class="${page === x.url.split('.')[0] ? 'on' : ''}">${lbl(x)}</a>`).join('') : a('index.html', 'home') + a('shop.html', 'shop') + a('about.html', 'about') + a('contact.html', 'contact') + a('track.html', 'track');
+    const colList = Array.isArray(LK.cols) && LK.cols.length ? LK.cols : null;
+    const ftCols = colList ? colList.map((c) => `<div><h4>${lbl(c)}</h4>${(c.items || []).filter((x) => x && x.url).map((x) => `<a href="${TZ.esc(x.url)}">${lbl(x)}</a>`).join('')}</div>`).join('') : `<div><h4>${TZ.t('shop')}</h4><a href="shop.html">${TZ.t('all')}</a><a href="track.html">${TZ.t('track')}</a><a href="account.html">${TZ.t('account')}</a></div><div><h4>${TZ.t('about')}</h4><a href="about.html">${TZ.t('about')}</a><a href="shipping.html">${TZ.t('shipping')}</a><a href="faq.html">${TZ.t('faq')}</a><a href="privacy.html">${TZ.t('privacy')}</a><a href="terms.html">${TZ.t('terms')}</a><a href="contact.html">${TZ.t('contact')}</a></div>`;
     const ann = TZ.lang === 'ar' ? st.announcement_ar : st.announcement_en;
     const top = (TZ.demo ? `<div class="demo">${TZ.t('demo')}</div>` : '') + (ann ? `<div class="topbar">${TZ.esc(ann)}</div>` : '');
-    const h = TZ.$('#hdr'); if (h) h.innerHTML = top + `<header class="hd"><div class="wrap row"><button class="ic burger" id="bg"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><a class="logo" href="index.html"><img src="${logo}" alt="logo"><span>${TZ.esc(TZ.L(st, 'name'))}</span></a><nav class="nav" id="nav">${a('index.html', 'home')}${a('shop.html', 'shop')}${a('about.html', 'about')}${a('contact.html', 'contact')}${a('track.html', 'track')}</nav><span class="sp"></span><form class="sbox" action="shop.html"><input name="q" placeholder="${TZ.t('search')}" value="${TZ.esc(TZ.qs('q') || '')}"><button aria-label="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/></svg></button></form><button class="ic" id="lg" title="Language">${TZ.lang === 'ar' ? 'EN' : 'ع'}</button><a class="ic" href="wishlist.html" title="${TZ.t('wishlist')}">♡<span class="n hide" id="favN"></span></a><a class="ic" href="account.html" title="${TZ.t('account')}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></a><a class="ic" href="cart.html" title="${TZ.t('cart')}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l3 12h11l2-8H6"/></svg><span class="n hide" id="cartN"></span></a></div></header>`;
-    const f = TZ.$('#ftr'); if (f) f.innerHTML = `<footer class="ft"><div class="wrap"><div class="cols"><div><h4>${TZ.esc(TZ.L(st, 'name'))}</h4><p>${TZ.esc(TZ.L(st, 'tagline'))}</p></div><div><h4>${TZ.t('shop')}</h4><a href="shop.html">${TZ.t('all')}</a><a href="track.html">${TZ.t('track')}</a><a href="account.html">${TZ.t('account')}</a></div><div><h4>${TZ.t('about')}</h4><a href="about.html">${TZ.t('about')}</a><a href="shipping.html">${TZ.t('shipping')}</a><a href="faq.html">${TZ.t('faq')}</a><a href="privacy.html">${TZ.t('privacy')}</a><a href="terms.html">${TZ.t('terms')}</a><a href="contact.html">${TZ.t('contact')}</a></div><div><h4>${TZ.t('followUs')}</h4>${TZ.soc(st, 'col')}</div></div><div class="cp">© ${new Date().getFullYear()} TOP ZERO. ${TZ.t('rights')}</div><div class="cr" dir="ltr">Designed by Eng. Hassan Elgrgawye</div></div></footer>`;
+    const h = TZ.$('#hdr'); if (h) h.innerHTML = top + `<header class="hd"><div class="wrap row"><button class="ic burger" id="bg"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><a class="logo" href="index.html"><img src="${logo}" alt="logo"><span>${TZ.esc(TZ.L(st, 'name'))}</span></a><nav class="nav" id="nav">${navHtml}</nav><span class="sp"></span><form class="sbox" action="shop.html"><input name="q" placeholder="${TZ.t('search')}" value="${TZ.esc(TZ.qs('q') || '')}"><button aria-label="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/></svg></button></form><button class="ic" id="lg" title="Language">${TZ.lang === 'ar' ? 'EN' : 'ع'}</button><a class="ic" href="wishlist.html" title="${TZ.t('wishlist')}">♡<span class="n hide" id="favN"></span></a><a class="ic" href="account.html" title="${TZ.t('account')}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></a><a class="ic" href="cart.html" title="${TZ.t('cart')}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l3 12h11l2-8H6"/></svg><span class="n hide" id="cartN"></span></a></div></header>`;
+    const f = TZ.$('#ftr'); if (f) f.innerHTML = `<footer class="ft"><div class="wrap"><div class="cols"><div><h4>${TZ.esc(TZ.L(st, 'name'))}</h4><p>${TZ.esc(TZ.L(st, 'tagline'))}</p></div>${ftCols}<div><h4>${TZ.t('followUs')}</h4>${TZ.soc(st, 'col')}</div></div><div class="cp">© ${new Date().getFullYear()} TOP ZERO. ${TZ.t('rights')}</div><div class="cr" dir="ltr">Designed by Eng. Hassan Elgrgawye</div></div></footer>`;
     const lg = TZ.$('#lg'); if (lg) lg.onclick = () => TZ.setLang(TZ.lang === 'ar' ? 'en' : 'ar');
     const bg = TZ.$('#bg'); if (bg) bg.onclick = () => TZ.$('#nav').classList.toggle('open');
     fab(st); TZ.badges(); applyDir();
