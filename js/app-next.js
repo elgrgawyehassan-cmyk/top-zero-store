@@ -17,7 +17,8 @@
     en: { home: 'Home', shop: 'Shop', about: 'About', contact: 'Contact', faq: 'FAQ', privacy: 'Privacy Policy', terms: 'Terms & Conditions', shipping: 'Shipping Policy', search: 'Search products', account: 'Account', wishlist: 'Wishlist', cart: 'Cart', all: 'All products', sort: 'Sort', newest: 'Newest', priceAsc: 'Price: low to high', priceDesc: 'Price: high to low', best: 'Best sellers', cats: 'Categories', latest: 'New arrivals', bestSellers: 'Best sellers', featured: 'Featured', offers: 'Offers & deals', viewAll: 'View all', addCart: 'Add to cart', buyNow: 'Buy now', color: 'Color', size: 'Size', qty: 'Quantity', inStock: 'In stock', outStock: 'Out of stock', onlyLeft: 'Only {n} left', pickOpts: 'Choose color and size', added: 'Added to cart', empty: 'Your cart is empty', subtotal: 'Subtotal', discount: 'Discount', shippingFee: 'Shipping', total: 'Total', coupon: 'Coupon code', apply: 'Apply', checkout: 'Checkout', name: 'Full name', phone: 'Mobile number', phone2: 'Second mobile number (optional)', gov: 'Governorate', city: 'City / area', address: 'Detailed address', notes: 'Delivery notes (optional)', payment: 'Payment method', cod: 'Cash on delivery', placeOrder: 'Place order', orderDone: 'Your order was received', orderNo: 'Order number', willContact: 'We will contact you to confirm your order.', related: 'You may also like', reviews: 'Reviews', noReviews: 'No reviews yet', writeReview: 'Write a review', reviewNote: 'Reviews appear after admin approval', send: 'Send', login: 'Log in', signup: 'Sign up', logout: 'Log out', email: 'Email', password: 'Password', myOrders: 'My orders', addresses: 'My addresses', profile: 'Profile', save: 'Save', delete: 'Delete', status_pending: 'Pending', status_confirmed: 'Confirmed', status_processing: 'Processing', status_shipped: 'Shipped', status_delivered: 'Delivered', status_cancelled: 'Cancelled', status_returned: 'Returned', track: 'Track an order', trackHint: 'Enter order number and mobile', notFound: 'No order matches these details', demo: 'Demo mode: the store is not connected to a database yet (see SETUP.md). Data shown is sample only.', needLogin: 'Please log in first', noProducts: 'No products', cookieTxt: 'We use cookies to improve your experience and measure ads. You can reject the optional ones.', accept: 'Accept', reject: 'Reject optional', followUs: 'Follow us', chatTitle: 'TOP ZERO assistant', chatHi: 'Hi! Ask me about products or orders.', chatPh: 'Type your message...', chatOff: 'Chat is unavailable until the store is connected to its database.', rights: 'All rights reserved', loading: 'Loading...', err: 'Something went wrong, try again', soon: 'Soon', addFav: 'Add to wishlist', cur: 'EGP', pcs: 'pcs', free: 'Free', shipUnavail: 'Shipping to this governorate is not available right now', fromPrice: 'From', share: 'Share', msgSent: 'Sent', ordersEmpty: 'No orders yet', fav_empty: 'Wishlist is empty', features: 'Features', choose: 'Choose', cities: 'City', tapTrack: 'Track' }
   };
   TZ.lang = LS('tz_lang', 'ar');
-  TZ.t = (k, v) => { let s = (D[TZ.lang] && D[TZ.lang][k]) || D.en[k] || k; if (v) for (const x in v) s = s.replace('{' + x + '}', v[x]); return s; };
+  TZ.texts = {};
+  TZ.t = (k, v) => { let s = (TZ.texts[k] && TZ.texts[k][TZ.lang]) || (D[TZ.lang] && D[TZ.lang][k]) || D.en[k] || k; if (v) for (const x in v) s = s.replace('{' + x + '}', v[x]); return s; };
   TZ.L = (o, f) => (o ? (TZ.lang === 'ar' ? o[f + '_ar'] || o[f + '_en'] : o[f + '_en'] || o[f + '_ar']) : '');
   TZ.money = (n) => Number(n || 0).toLocaleString(TZ.lang === 'ar' ? 'ar-EG' : 'en-US', { maximumFractionDigits: 2 }) + ' ' + TZ.t('cur');
   const langHooks = [];
@@ -43,7 +44,7 @@
     if (_set) return _set;
     if (TZ.demo) return (_set = DEMO_SET);
     const { data } = await TZ.db.from('settings').select('key,value');
-    _set = Object.assign({}, DEMO_SET); (data || []).forEach((r) => (_set[r.key] = r.value)); return _set;
+    _set = Object.assign({}, DEMO_SET); (data || []).forEach((r) => (_set[r.key] = r.value)); TZ.settingsCache = _set; return _set;
   };
   TZ.categories = async () => {
     if (_cats) return _cats;
@@ -142,8 +143,9 @@
 
   /* ---------- layout ---------- */
   TZ.layout = async () => {
-    const s = await TZ.settings(), st = s.store || {};
-    const logo = 'assets/logo-new.svg';
+    const s = await TZ.settings(), st = s.store || {}; TZ.texts = s.texts || {};
+    const logo = st.logo || 'assets/logo.svg';
+    { let ic = document.querySelector('link[rel=icon]'); if (ic && st.logo) ic.href = st.logo; }
     document.documentElement.style.setProperty('--logo', `url("${new URL(logo, document.baseURI).href}")`);
     if (!TZ.$('.wm')) { const w = document.createElement('div'); w.className = 'wm'; document.body.prepend(w); }
     const page = document.body.dataset.page, a = (id, k) => `<a href="${id}" class="${page === id.split('.')[0] ? 'on' : ''}">${TZ.t(k)}</a>`;
