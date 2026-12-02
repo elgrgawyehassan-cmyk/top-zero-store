@@ -405,8 +405,8 @@ input,select,textarea{background:#101010;color:#f3f3f0;border-color:#2c2c2c}
 .opt button{background:#111;color:#f3f3f0;border-color:#2c2c2c} .opt button.on{background:var(--lime);color:#0b0b0b;border-color:var(--lime)}
 footer.ft{background:#050505;color:#9a9a94;border-top:1px solid #1c1c1c} .ft h4,.ft a:hover{color:#fff}
 .chat{background:#0f0f0f;border-color:#262626} .chat .h{background:#161616;color:#f3f3f0} .chat .m.c{background:var(--lime);color:#0b0b0b} .chat .m.a{background:#1e1e1e;color:#eee} .chat .b{background:#0f0f0f}
-.fab button,.fab a{color:#fff} .pill{background:#1c1c1c;color:#f3f3f0;border:1px solid #333}
-.off-bub{background:#0a0a0a;border:1px solid #333} .off-pop{background:#101010;color:#f3f3f0;border:1px solid #2c2c2c}
+.fab button,.fab a{color:#fff} .fab button{background:#1c1c1c;border:1px solid #3a3a3a} .hero::before{background:linear-gradient(90deg,rgba(0,0,0,.6),rgba(0,0,0,.12))!important} [dir=rtl] .hero::before{background:linear-gradient(270deg,rgba(0,0,0,.6),rgba(0,0,0,.12))!important} .logo img{filter:invert(1)} .pill{background:#1c1c1c;color:#f3f3f0;border:1px solid #333}
+.off-bub{background:#0a0a0a;color:#f3f3f0} .off-pop{background:#101010;color:#f3f3f0;border:1px solid #2c2c2c}
 .sticky-buy{background:#0a0a0a} .cookie{background:#0f0f0f;border-top-color:#262626;color:#f3f3f0}
 .trk .s i{background:#262626}
 img{transition:filter .3s}`;
