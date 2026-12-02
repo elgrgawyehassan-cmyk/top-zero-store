@@ -190,13 +190,44 @@
   function fab(st) {
     let el = TZ.$('#fab'); if (!el) { el = document.createElement('div'); el.id = 'fab'; el.className = 'fab'; document.body.appendChild(el); }
     el.innerHTML = `<a class="wa" target="_blank" rel="noopener" href="https://wa.me/${TZ.esc(st.whatsapp || '')}" aria-label="WhatsApp"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg></a><button class="ai" id="aiBtn" aria-label="chat"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3.500" r="1"/><circle cx="9" cy="14" r="1.200" fill="currentColor"/><circle cx="15" cy="14" r="1.200" fill="currentColor"/><path d="M2 13v3M22 13v3M9.500 17.500h5"/></svg></button>`;
-    TZ.$('#aiBtn').onclick = () => { const w = chatBox(); w.classList.toggle('open'); if (w.classList.contains('open')) startChat(); };
+    TZ.$('#aiBtn').onclick = () => toggleChat(); setTimeout(() => uiBadge(false), 0);
   }
+  /* ===== chat: new chat per visit, 48h customer history, unread badge ===== */
+  const H48 = 48 * 3600e3, IDLE = 30 * 60e3;
+  const A = () => TZ.lang === 'ar';
+  const T2 = { newc: () => (A() ? 'محادثة جديدة' : 'New chat'), hist: () => (A() ? 'المحادثات' : 'Chats'), note: () => (A() ? 'المحادثات القديمة بتفضل ظاهرة 48 ساعة بس' : 'Old chats stay visible for 48 hours only'), none: () => (A() ? 'مفيش محادثات سابقة' : 'No previous chats'), newmsg: () => (A() ? 'عندك رسالة جديدة 💬' : 'You have a new message 💬'), untitled: () => (A() ? 'محادثة' : 'Chat') };
+  let CID = LS('tz_cid', null); if (!CID) { CID = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); SS('tz_cid', CID); }
+  let CH = LS('tz_chats', []).filter((c) => c && c.id && Date.now() - c.t < H48);
+  const saveCH = () => SS('tz_chats', CH);
+  let curRec = null, chatSess = null;
+  (function () {
+    let fresh = true; try { fresh = !sessionStorage.getItem('tz_visit'); sessionStorage.setItem('tz_visit', '1'); } catch (e) {}
+    const rec = CH.find((c) => c.id === LS('tz_chat_cur', null));
+    if (rec && !fresh && Date.now() - rec.t < IDLE) { curRec = rec; chatSess = { id: rec.id, token: rec.token }; } else SS('tz_chat_cur', null);
+    saveCH();
+  })();
+  const st0 = document.createElement('style');
+  st0.textContent = '.fab .ai{position:relative}.ai-bd{position:absolute;top:-4px;inset-inline-end:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#e11d2e;color:#fff;font-size:11px;font-weight:800;display:none;align-items:center;justify-content:center;border:2px solid #fff;line-height:1}.ai-bd.on{display:flex;animation:aiPop .4s}@keyframes aiPop{0%{transform:scale(.2)}70%{transform:scale(1.25)}100%{transform:scale(1)}}.ai-bub{position:fixed;inset-inline-end:76px;bottom:28px;background:#fff;color:#111;border:1px solid #ddd;border-radius:14px;padding:8px 12px;font-size:13px;font-weight:700;box-shadow:0 8px 26px rgba(0,0,0,.2);z-index:96;cursor:pointer;display:none;white-space:nowrap}.ai-bub.on{display:block;animation:aiPop .35s}.chat .h .hb{display:flex;gap:2px;align-items:center}.chat .h .hb .ic{color:inherit;width:30px;height:30px;font-size:13px;font-weight:700;position:relative}.chat .h .hb .dot{position:absolute;top:3px;inset-inline-end:3px;width:9px;height:9px;border-radius:50%;background:#e11d2e;display:none}.chat .h .hb .dot.on{display:block}.chat .lst{position:absolute;inset:48px 0 0 0;background:var(--bg);overflow:auto;display:none;flex-direction:column;z-index:2}.chat .lst.on{display:flex}.chat .lst .it{padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center}.chat .lst .it:hover{background:var(--soft)}.chat .lst .it b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}.chat .lst .it small{color:var(--mut);font-size:11px}.chat .lst .it i{width:9px;height:9px;border-radius:50%;background:#e11d2e;flex:none}.chat .lst .nt{padding:10px 14px;font-size:12px;color:var(--mut)}.chat .lst .nw{margin:10px 14px;text-align:center}';
+  document.head.appendChild(st0);
+  function unreadTotal() { return CH.reduce((n, c) => n + (c.unread || 0), 0); }
+  let bubT = null;
+  function uiBadge(pop) {
+    const n = unreadTotal(), b = TZ.$('#aiBtn'); if (!b) return;
+    let d = TZ.$('.ai-bd', b); if (!d) { d = document.createElement('span'); d.className = 'ai-bd'; b.appendChild(d); }
+    d.textContent = n > 9 ? '9+' : n; d.classList.toggle('on', n > 0);
+    let bb = TZ.$('#aiBub'); if (!bb) { bb = document.createElement('div'); bb.id = 'aiBub'; bb.className = 'ai-bub'; bb.onclick = () => { bb.classList.remove('on'); const w = chatBox(); w.classList.add('open'); openCur(); }; document.body.appendChild(bb); }
+    const open = TZ.$('#chat') && TZ.$('#chat').classList.contains('open');
+    if (pop && n > 0 && !open) { bb.textContent = T2.newmsg(); bb.classList.add('on'); clearTimeout(bubT); bubT = setTimeout(() => bb.classList.remove('on'), 9000); }
+    if (n === 0 || open) bb.classList.remove('on');
+    const dot = TZ.$('#chHd'); if (dot) dot.classList.toggle('on', CH.some((c) => (c.unread || 0) > 0 && c !== curRec));
+  }
+  function toggleChat() { const w = chatBox(); w.classList.toggle('open'); if (w.classList.contains('open')) openCur(); else uiBadge(false); }
   function chatBox() {
     let w = TZ.$('#chat'); if (w) { TZ.$('.h span', w).textContent = TZ.t('chatTitle'); return w; }
     w = document.createElement('div'); w.id = 'chat'; w.className = 'chat';
-    w.innerHTML = `<div class="h"><span>${TZ.t('chatTitle')}</span><button class="ic" style="color:#fff;width:28px;height:28px" id="chX"><svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div><div class="b" id="chB"></div><form id="chF"><input id="chI" autocomplete="off" placeholder="${TZ.t('chatPh')}"><button class="btn sm">${TZ.t('send')}</button></form>`;
-    document.body.appendChild(w); TZ.$('#chX').onclick = () => w.classList.remove('open');
+    w.innerHTML = `<div class="h"><span>${TZ.t('chatTitle')}</span><div class="hb"><button class="ic" id="chN" title="${T2.newc()}" type="button">＋</button><button class="ic" id="chH" title="${T2.hist()}" type="button">☰<i class="dot" id="chHd"></i></button><button class="ic" id="chX" type="button"><svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div></div><div class="lst" id="chL"></div><div class="b" id="chB"></div><form id="chF"><input id="chI" autocomplete="off" placeholder="${TZ.t('chatPh')}"><button class="btn sm">${TZ.t('send')}</button></form>`;
+    document.body.appendChild(w); TZ.$('#chX').onclick = () => { w.classList.remove('open'); uiBadge(false); };
+    TZ.$('#chN').onclick = newChat; TZ.$('#chH').onclick = showList;
     TZ.$('#chF').onsubmit = async (e) => {
       e.preventDefault(); const i = TZ.$('#chI'), v = i.value.trim(); if (!v || chBusy) return;
       i.value = ''; push('c', v); chBusy = true; const btn = TZ.$('#chF button'); if (btn) btn.disabled = true; typing(true);
@@ -207,7 +238,7 @@
     return w;
   }
   let chBusy = false, waitT = null;
-  const push = (r, t) => { const b = TZ.$('#chB'); const d = document.createElement('div'); d.className = 'm ' + (r === 'c' ? 'c' : 'a'); d.textContent = t; b.appendChild(d); b.scrollTop = 1e6; if (r === 'a') { typing(false); if (waitT) { clearTimeout(waitT); waitT = null; } } };
+  const push = (r, t) => { const b = TZ.$('#chB'); if (!b) return; const d = document.createElement('div'); d.className = 'm ' + (r === 'c' ? 'c' : 'a'); d.textContent = t; b.appendChild(d); b.scrollTop = 1e6; if (r === 'a') { typing(false); if (waitT) { clearTimeout(waitT); waitT = null; } } };
   const TYP = () => (TZ.lang === 'ar' ? 'بيكتب…' : 'Typing…');
   const SLOW = () => (TZ.lang === 'ar' ? 'معلش، الرد متأخر. لو مردتش عليك في دقيقة جرّب تبعت الرسالة تاني أو كلمنا على واتساب.' : 'Sorry, this is taking too long. If I do not reply within a minute, please send it again or message us on WhatsApp.');
   function typing(on) {
@@ -220,24 +251,69 @@
     b.appendChild(t); b.scrollTop = 1e6;
   }
   function armWait() { typing(true); if (waitT) clearTimeout(waitT); waitT = setTimeout(() => { waitT = null; typing(false); push('a', SLOW()); }, 45000); }
-  let chatSess = LS('tz_chat', null), lastId = 0, poll;
-  async function chatCall(action, body) {
+  const isOpen = () => { const w = TZ.$('#chat'); return !!(w && w.classList.contains('open')); };
+  function register(sess, firstText) {
+    if (curRec && curRec.id === sess.id) return;
+    let rec = CH.find((c) => c.id === sess.id);
+    if (!rec) { rec = { id: sess.id, token: sess.token, t: Date.now(), first: String(firstText || '').slice(0, 60), seen: 0, unread: 0 }; CH.unshift(rec); }
+    curRec = rec; chatSess = { id: rec.id, token: rec.token }; SS('tz_chat_cur', rec.id); saveCH();
+    fetch(C.SUPABASE_URL + '/rest/v1/rpc/chat_tag', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + C.SUPABASE_ANON_KEY }, body: JSON.stringify({ p_id: rec.id, p_token: rec.token, p_cid: CID }) }).catch(() => {});
+  }
+  /* apply server messages for the current chat: show if open, otherwise count as unread */
+  function absorb(rec, msgs, show) {
+    let got = false, max = rec.seen || 0, un = 0;
+    msgs.forEach((m) => { if (m.id > (rec.seen || 0)) { if (m.id > max) max = m.id; if (m.role !== 'customer') { got = true; if (show) push('a', m.content); else un++; } } });
+    rec.seen = max; if (un) rec.unread = (rec.unread || 0) + un; if (show) rec.unread = 0; saveCH();
+    return { got, un };
+  }
+  async function chatCall(action, body, sessOverride) {
     if (TZ.demo) { push('a', TZ.t('chatOff')); return false; }
     try {
-      const r = await fetch(C.SUPABASE_URL + '/functions/v1/support-chat', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + C.SUPABASE_ANON_KEY }, body: JSON.stringify(Object.assign({ action, session: chatSess, lang: TZ.lang }, body)) });
-      const j = await r.json(); if (j.session) { chatSess = j.session; SS('tz_chat', chatSess); }
-      let got = false;
-      (j.messages || []).forEach((m) => { if (m.id > lastId) { lastId = m.id; if (m.role !== 'customer') { push('a', m.content); got = true; } } });
-      if (!got && j.error) push('a', SLOW());
-      return got;
+      const r = await fetch(C.SUPABASE_URL + '/functions/v1/support-chat', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + C.SUPABASE_ANON_KEY }, body: JSON.stringify(Object.assign({ action, session: sessOverride || chatSess, lang: TZ.lang }, body)) });
+      const j = await r.json();
+      if (j.session) register(j.session, body && body.text);
+      if (curRec) { curRec.t = action === 'send' ? Date.now() : curRec.t; }
+      const show = isOpen(); const res = curRec ? absorb(curRec, j.messages || [], show) : { got: false };
+      if (!res.got && j.error && show) push('a', SLOW());
+      if (res.un) uiBadge(true);
+      return res.got;
     } catch (e) { push('a', TZ.t('err')); return false; }
   }
-  async function startChat() {
-    if (chatLoaded) return; chatLoaded = true; push('a', TZ.t('chatHi'));
-    if (TZ.demo) { push('a', TZ.t('chatOff')); return; }
-    if (chatSess) await chatCall('poll', {});
-    poll = setInterval(() => TZ.$('#chat').classList.contains('open') && chatSess && chatCall('poll', {}), 4000);
+  async function loadInto(rec) {
+    const b = TZ.$('#chB'); if (!b) return; b.innerHTML = ''; push('a', TZ.t('chatHi')); rec.seen = 0;
+    try {
+      const r = await fetch(C.SUPABASE_URL + '/functions/v1/support-chat', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + C.SUPABASE_ANON_KEY }, body: JSON.stringify({ action: 'poll', session: { id: rec.id, token: rec.token }, lang: TZ.lang }) });
+      const j = await r.json(); (j.messages || []).forEach((m) => { rec.seen = Math.max(rec.seen, m.id); push(m.role === 'customer' ? 'c' : 'a', m.content); }); rec.unread = 0; saveCH(); uiBadge(false);
+    } catch (e) {}
   }
+  async function openCur() {
+    const l = TZ.$('#chL'); if (l) l.classList.remove('on');
+    if (TZ.demo) { const b = TZ.$('#chB'); if (b && !b.children.length) { push('a', TZ.t('chatHi')); push('a', TZ.t('chatOff')); } return; }
+    if (curRec) await loadInto(curRec); else { const b = TZ.$('#chB'); if (b && !b.children.length) push('a', TZ.t('chatHi')); }
+    uiBadge(false);
+  }
+  function newChat() { curRec = null; chatSess = null; SS('tz_chat_cur', null); const l = TZ.$('#chL'); if (l) l.classList.remove('on'); const b = TZ.$('#chB'); if (b) { b.innerHTML = ''; push('a', TZ.t('chatHi')); } uiBadge(false); }
+  const fmtT = (ms) => new Date(ms).toLocaleString(A() ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' });
+  function showList() {
+    const l = TZ.$('#chL'); if (!l) return; if (l.classList.contains('on')) { l.classList.remove('on'); return; }
+    CH = CH.filter((c) => Date.now() - c.t < H48); saveCH();
+    l.innerHTML = '<div class="nt">' + T2.note() + '</div><div class="nw"><button class="btn sm" id="chNn" type="button">＋ ' + T2.newc() + '</button></div>' + (CH.length ? CH.slice().sort((a, b) => b.t - a.t).map((c) => `<div class="it" data-c="${c.id}"><div><b>${TZ.esc(c.first || T2.untitled())}</b><small>${fmtT(c.t)}</small></div>${c.unread ? '<i></i>' : ''}</div>`).join('') : '<div class="nt">' + T2.none() + '</div>');
+    l.classList.add('on'); TZ.$('#chNn').onclick = newChat;
+    TZ.$$ ? 0 : 0; Array.from(l.querySelectorAll('[data-c]')).forEach((d) => (d.onclick = async () => { const rec = CH.find((c) => c.id === d.dataset.c); if (!rec) return; curRec = rec; chatSess = { id: rec.id, token: rec.token }; SS('tz_chat_cur', rec.id); l.classList.remove('on'); await loadInto(rec); }));
+  }
+  /* background poll: finds AI / staff replies while the customer is browsing */
+  async function bgPoll() {
+    if (document.hidden || TZ.demo || !curRec || !chatSess) return;
+    if (chBusy) return;
+    try {
+      const r = await fetch(C.SUPABASE_URL + '/functions/v1/support-chat', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + C.SUPABASE_ANON_KEY }, body: JSON.stringify({ action: 'poll', session: chatSess, lang: TZ.lang }) });
+      const j = await r.json(); if (!curRec || !j.messages) return;
+      const res = absorb(curRec, j.messages, isOpen()); if (res.un) uiBadge(true); if (res.got && isOpen()) typing(false);
+    } catch (e) {}
+  }
+  let lastBg = 0;
+  setInterval(() => { const age = curRec ? Date.now() - curRec.t : 1e12; if (Date.now() - lastBg > (age < 5 * 60e3 ? 6000 : 30000) - 500) { lastBg = Date.now(); bgPoll(); } }, 3000);
+  setTimeout(() => uiBadge(false), 1500);
 
   const SOC_P = { facebook: 'M14 8h3V4h-3a4 4 0 0 0-4 4v2H7v4h3v8h4v-8h3l1-4h-4V8z', instagram: null, whatsapp: 'M12 3a9 9 0 0 0-7.7 13.6L3 21l4.5-1.2A9 9 0 1 0 12 3zm4.6 12.3c-.2.5-1.1 1-1.6 1-.4.1-.9.1-1.5-.1-2.600-.9-4.300-3.600-4.400-3.700-.1-.2-1-1.300-1-2.500s.600-1.800.900-2c.2-.2.500-.2.600-.2h.5c.2 0 .4 0 .600.500l.800 1.900c.1.100.1.300 0 .500l-.3.400-.4.400c-.1.100-.2.300-.1.500.3.500.9 1.400 1.900 2 .8.500 1.300.6 1.500.5.200-.1.600-.7.800-.9.200-.2.400-.2.600-.1l1.800.9c.2.100.4.200.4.300.1.200.1.700-.1 1.200z' };
   TZ.soc = (st, cls) => {
