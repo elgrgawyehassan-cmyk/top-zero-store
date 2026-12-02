@@ -280,12 +280,14 @@
       return res.got;
     } catch (e) { push('a', TZ.t('err')); return false; }
   }
+  let loading = false;
   async function loadInto(rec) {
-    const b = TZ.$('#chB'); if (!b) return; b.innerHTML = ''; push('a', TZ.t('chatHi')); rec.seen = 0;
+    const b = TZ.$('#chB'); if (!b) return; loading = true; b.innerHTML = ''; push('a', TZ.t('chatHi')); rec.seen = 0;
     try {
       const r = await fetch(C.SUPABASE_URL + '/functions/v1/support-chat', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + C.SUPABASE_ANON_KEY }, body: JSON.stringify({ action: 'poll', session: { id: rec.id, token: rec.token }, lang: TZ.lang }) });
       const j = await r.json(); (j.messages || []).forEach((m) => { rec.seen = Math.max(rec.seen, m.id); push(m.role === 'customer' ? 'c' : 'a', m.content); }); rec.unread = 0; saveCH(); uiBadge(false);
     } catch (e) {}
+    loading = false;
   }
   async function openCur() {
     const l = TZ.$('#chL'); if (l) l.classList.remove('on');
@@ -305,10 +307,10 @@
   /* background poll: finds AI / staff replies while the customer is browsing */
   async function bgPoll() {
     if (document.hidden || TZ.demo || !curRec || !chatSess) return;
-    if (chBusy) return;
+    if (chBusy || loading) return;
     try {
       const r = await fetch(C.SUPABASE_URL + '/functions/v1/support-chat', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + C.SUPABASE_ANON_KEY }, body: JSON.stringify({ action: 'poll', session: chatSess, lang: TZ.lang }) });
-      const j = await r.json(); if (!curRec || !j.messages) return;
+      const j = await r.json(); if (!curRec || !j.messages || loading) return;
       const res = absorb(curRec, j.messages, isOpen()); if (res.un) uiBadge(true); if (res.got && isOpen()) typing(false);
     } catch (e) {}
   }
