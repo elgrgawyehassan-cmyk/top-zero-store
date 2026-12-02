@@ -387,3 +387,46 @@
   const boot = () => setTimeout(() => { build().catch(() => {}); }, 800);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
+
+/* TZ_THEME: day (existing look) / night (black + lime) toggle. Choice saved in localStorage tz_theme; default follows device. Accent colours still come from the admin. */
+(function(){
+  try{
+    var NIGHT=`:root{--bg:#0a0a0a!important;--fg:#f3f3f0!important;--mut:#9a9a94!important;--line:#262626!important;--soft:#151515!important;--lime-soft:#1b2410!important;--bg-rgb:10,10,10!important;--fg-rgb:243,243,240!important;--sh:0 10px 30px rgba(0,0,0,.6)!important}
+body{background:#0a0a0a;color:#f3f3f0} .wm{opacity:.06;filter:invert(1)}
+header.hd{background:rgba(10,10,10,.9)} .sbox{background:#111} .ic:hover{background:#1c1c1c}
+.card .im{background:#1b1b1b} .tbl th{background:#161616}
+input,select,textarea{background:#101010;color:#f3f3f0;border-color:#2c2c2c}
+.btn{color:#0b0b0b;border-color:var(--lime)} .btn.o{background:transparent;color:#f3f3f0;border-color:#3a3a3a} .btn.red{color:#fff}
+.ic .n,.disc{color:#fff}
+.topbar{color:#0b0b0b}
+.hero{background-color:#111;color:#f3f3f0;border:1px solid #262626} .hero .btn{background:var(--lime);color:#0b0b0b;border-color:var(--lime)}
+.mq,.mega-promo{background:#161616;color:#f3f3f0;border:1px solid #262626}
+.cats a{background:#111;border-color:#2c2c2c;color:#f3f3f0} .cats a:hover{background:var(--lime);color:#0b0b0b}
+.opt button{background:#111;color:#f3f3f0;border-color:#2c2c2c} .opt button.on{background:var(--lime);color:#0b0b0b;border-color:var(--lime)}
+footer.ft{background:#050505;color:#9a9a94;border-top:1px solid #1c1c1c} .ft h4,.ft a:hover{color:#fff}
+.chat{background:#0f0f0f;border-color:#262626} .chat .h{background:#161616;color:#f3f3f0} .chat .m.c{background:var(--lime);color:#0b0b0b} .chat .m.a{background:#1e1e1e;color:#eee} .chat .b{background:#0f0f0f}
+.fab button,.fab a{color:#fff} .pill{background:#1c1c1c;color:#f3f3f0;border:1px solid #333}
+.off-bub{background:#0a0a0a;border:1px solid #333} .off-pop{background:#101010;color:#f3f3f0;border:1px solid #2c2c2c}
+.sticky-buy{background:#0a0a0a} .cookie{background:#0f0f0f;border-top-color:#262626;color:#f3f3f0}
+.trk .s i{background:#262626}
+img{transition:filter .3s}`;
+    var TG=`.tz-tg{width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:var(--fg);cursor:pointer;display:grid;place-items:center;font-size:18px;line-height:1;transition:transform .35s cubic-bezier(.19,1,.22,1),background .2s;flex:none;padding:0} .tz-tg:hover{transform:rotate(25deg) scale(1.08);background:var(--soft)} .tz-tg:active{transform:scale(.92)} @media(max-width:820px){.tz-tg{width:34px;height:34px;font-size:17px}}`;
+    var saved=null; try{saved=localStorage.getItem('tz_theme')}catch(e){}
+    var mode=(saved==='day'||saved==='night')?saved:(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'night':'day');
+    var st=document.createElement('style'); st.id='tz-theme-style'; document.head.appendChild(st);
+    var tgs=document.createElement('style'); tgs.textContent=TG; document.head.appendChild(tgs);
+    function apply(m){ mode=m; st.textContent=m==='night'?NIGHT:''; document.documentElement.setAttribute('data-theme',m);
+      var b=document.getElementById('tzTg'); if(b){ b.textContent=m==='night'?'\u2600\uFE0F':'\uD83C\uDF19'; b.setAttribute('aria-label',m==='night'?'\u0627\u0644\u0648\u0636\u0639 \u0627\u0644\u0646\u0647\u0627\u0631\u064A':'\u0627\u0644\u0648\u0636\u0639 \u0627\u0644\u0644\u064A\u0644\u064A'); } }
+    apply(mode);
+    function mount(){
+      if(document.getElementById('tzTg')) return true;
+      var row=document.querySelector('header.hd .row'); if(!row) return false;
+      var b=document.createElement('button'); b.id='tzTg'; b.className='tz-tg'; b.type='button';
+      b.onclick=function(){ var n=mode==='night'?'day':'night'; try{localStorage.setItem('tz_theme',n)}catch(e){} apply(n); };
+      var sp=row.querySelector('.sp'); if(sp&&sp.nextSibling) row.insertBefore(b,sp.nextSibling); else row.appendChild(b);
+      apply(mode); return true;
+    }
+    if(!mount()){ var mo=new MutationObserver(function(){ if(mount()) mo.disconnect(); }); mo.observe(document.documentElement,{childList:true,subtree:true}); setTimeout(function(){mo.disconnect()},15000); }
+    if(window.matchMedia){ try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(e){ var s=null; try{s=localStorage.getItem('tz_theme')}catch(x){} if(!s) apply(e.matches?'night':'day'); }); }catch(e){} }
+  }catch(e){}
+})();
