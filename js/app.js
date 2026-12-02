@@ -231,6 +231,7 @@
     TZ.$('#chF').onsubmit = async (e) => {
       e.preventDefault(); const i = TZ.$('#chI'), v = i.value.trim(); if (!v || chBusy) return;
       i.value = ''; push('c', v); chBusy = true; const btn = TZ.$('#chF button'); if (btn) btn.disabled = true; typing(true);
+      if (!chatSess) { const first = v; await chatCall('poll', { text: first }); }
       const got = await chatCall('send', { text: v });
       chBusy = false; if (btn) btn.disabled = false;
       if (got) typing(false); else armWait();
