@@ -56,7 +56,7 @@
     let rows;
     if (TZ.demo) rows = DEMO.products.slice();
     else {
-      let q = TZ.db.from('products').select(SEL).in('status', ['active', 'out_of_stock']);
+      let q = TZ.db.from('products').select(SEL).in('status', /[?&]preview=1/.test(location.search) ? ['active', 'out_of_stock', 'draft', 'hidden'] : ['active', 'out_of_stock']);
       if (o.slug) q = q.eq('slug', o.slug);
       if (o.limit) q = q.limit(o.limit);
       const { data, error } = await q; if (error) throw error; rows = data || [];
