@@ -219,6 +219,25 @@
       cols: [{ k: 'code', l: 'الكود' }, { k: 'type', l: 'النوع', f: (r) => ({ percentage: r.value + '%', fixed: money(r.value), bxgy: `اشتري ${r.buy_qty} واحصل على ${r.get_qty} مجاناً`, free_shipping: 'شحن مجاني' }[r.type]) }, { k: 'used_count', l: 'الاستخدام', f: (r) => r.used_count + (r.max_uses ? ' / ' + r.max_uses : '') }, { k: 'ends_at', l: 'ينتهي', f: (r) => dt(r.ends_at) }, { k: 'active', l: 'الحالة', s: false, f: (r) => `<span class="pill">${status(r)}</span>` }] });
   };
 
+  { const _cp = V.coupons; V.coupons = async (view) => {
+    await _cp(view);
+    const draw = async () => {
+      const [bo, pr] = await Promise.all([getSet('bundle_offer'), sb.from('products').select('id,name_ar,status').order('created_at', { ascending: false })]);
+      const ids = bo.product_ids || [], end = bo.ends_at ? String(bo.ends_at).slice(0, 10) : '';
+      const box = document.createElement('div'); box.className = 'pnl'; box.id = 'bo-panel';
+      box.innerHTML = `<h3>عرض الكمية (اشتري عدد بسعر ثابت)</h3><p class="mut">مثال: اشتري 2 بـ 500 بدل 700. العرض بيتطبق تلقائي في السلة والدفع على المنتجات المختارة، من غير كود. الشحن المجاني بيتحسب على إجمالي الطلب بعد الخصم.</p><label class="ck" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="bo-a" ${bo.active ? 'checked' : ''}> تشغيل العرض</label><label style="display:block;margin:10px 0">عدد القطع في العرض<input style="display:block;width:100%;margin-top:4px" id="bo-q" type="number" min="2" value="${esc(bo.qty || 2)}"></label><label style="display:block;margin:10px 0">سعر المجموعة (ج.م)<input style="display:block;width:100%;margin-top:4px" id="bo-p" type="number" min="0" step="0.01" value="${esc(bo.bundle_price || '')}"></label><label style="display:block;margin:10px 0">شحن مجاني لو الطلب بعد الخصم أكبر من (ج.م، فارغ = من غير شحن مجاني)<input style="display:block;width:100%;margin-top:4px" id="bo-f" type="number" min="0" step="0.01" value="${esc(bo.free_ship_over || '')}"></label><label style="display:block;margin:10px 0">ينتهي يوم (فارغ = من غير نهاية)<input style="display:block;width:100%;margin-top:4px" id="bo-e" type="date" value="${esc(end)}"></label><b>المنتجات في العرض</b><div id="bo-l" style="margin:8px 0;display:grid;gap:6px">${(pr.data || []).map((x) => `<label class="ck" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-bp="${x.id}" ${ids.includes(x.id) ? 'checked' : ''}> ${esc(x.name_ar)} ${x.status === 'active' ? '' : '<small class="mut">(' + esc(x.status) + ')</small>'}</label>`).join('')}</div><div class="tb"><button class="btn" id="bo-s">حفظ العرض</button></div>`;
+      view.insertBefore(box, view.firstChild);
+      box.querySelector('#bo-s').onclick = async () => {
+        const e = box.querySelector('#bo-e').value, v = { active: box.querySelector('#bo-a').checked, qty: Math.max(2, +box.querySelector('#bo-q').value || 2), bundle_price: +box.querySelector('#bo-p').value || 0, product_ids: [...box.querySelectorAll('[data-bp]')].filter((x) => x.checked).map((x) => x.dataset.bp) };
+        const f = box.querySelector('#bo-f').value; if (f !== '') v.free_ship_over = +f; if (e) v.ends_at = e + 'T23:59:59+02:00';
+        if (v.active && !v.bundle_price) return toast('اكتب سعر المجموعة', true);
+        await putSet('bundle_offer', v);
+      };
+    };
+    await draw();
+    new MutationObserver(() => { if (/coupons/.test(location.hash) && !view.querySelector('#bo-panel') && !view._boBusy) { view._boBusy = true; draw().finally(() => { view._boBusy = false; }); } }).observe(view, { childList: true });
+  }; }
+
   /* ---------- INVENTORY ---------- */
   V.inventory = async (view) => {
     const [vr, wh, st, mv] = await Promise.all([sb.from('product_variants').select('id,color,size,products(name_ar,sku)').order('product_id'), sb.from('warehouses').select('id,name,active').order('priority', { ascending: false }), sb.from('stock').select('*'), sb.from('stock_movements').select('*, product_variants(color,size,products(name_ar)), warehouses(name)').order('at', { ascending: false }).limit(200)]);
