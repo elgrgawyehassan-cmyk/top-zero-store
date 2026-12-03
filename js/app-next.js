@@ -74,6 +74,7 @@
   TZ.availability = async (ids) => {
     if (TZ.demo) return Object.fromEntries(DEMO.products.flatMap((p) => p.product_variants.map((v) => [v.id, 5])));
     if (!ids.length) return {};
+    if (/[?&]preview=1/.test(location.search)) { const vs = await TZ.db.from('product_variants').select('id').in('product_id', ids); const st = await TZ.db.from('stock').select('variant_id,qty').in('variant_id', (vs.data || []).map((v) => v.id)); const o = {}; (st.data || []).forEach((r) => { o[r.variant_id] = (o[r.variant_id] || 0) + r.qty; }); return o; }
     const { data } = await TZ.db.from('variant_availability').select('variant_id,available').in('product_id', ids);
     return Object.fromEntries((data || []).map((r) => [r.variant_id, r.available]));
   };
