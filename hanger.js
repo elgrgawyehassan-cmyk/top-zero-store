@@ -6,9 +6,10 @@
   if (PAGE === 'product') {
     var want = ''; try { want = new URLSearchParams(location.search).get('color') || ''; } catch (e) {}
     if (want) {
+      var norm = function (x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim(); };
       var tries = 0, iv = setInterval(function () {
         var b = null, all = document.querySelectorAll('#oc button[data-c]');
-        for (var i = 0; i < all.length; i++) { if (all[i].dataset.c === want) { b = all[i]; break; } }
+        for (var i = 0; i < all.length; i++) { if (norm(all[i].dataset.c) === norm(want)) { b = all[i]; break; } }
         if (b) { clearInterval(iv); if (!b.classList.contains('on')) b.click(); }
         else if (++tries > 60) clearInterval(iv);
       }, 150);
