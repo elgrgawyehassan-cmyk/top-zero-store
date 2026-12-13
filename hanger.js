@@ -177,14 +177,14 @@
     return '<section class="hz-sec" id="hzSec"><div class="hz-sec-h"><h2>على الحديدة</h2><span>' + (list.length ? 'كل القطع' : '') + '</span></div>'
       + '<div class="hz-line2"></div>'
       + '<div class="hz-scroll' + (list.length && list.length < 4 ? ' few' : '') + '" id="hzScroll">' + list.map(slotHTML).join('') + '</div>'
-      + '<div class="hz-nav"><button type="button" id="hzPrev" aria-label="اللي قبله">→</button><span id="hzIdx">' + (list.length ? '01 / ' + String(list.length).padStart(2, '0') : '00 / 00') + '</span><button type="button" id="hzNext" aria-label="اللي بعده">←</button></div></section>';
+      + '<div class="hz-nav"><button type="button" id="hzPrev" aria-label="اللي قبله">→</button><span id="hzIdx" dir="ltr">' + (list.length ? '01 / ' + String(list.length).padStart(2, '0') : '00 / 00') + '</span><button type="button" id="hzNext" aria-label="اللي بعده">←</button></div></section>';
   }
 
   function homeSecHTML(list) {
     return '<section class="hz-sec hz-home" id="hzSec"><div class="hz-sec-h"><h2>الشماعة</h2><a class="hz-more" href="hanger.html">شوف الشماعة كلها ←</a></div>'
       + '<div class="hz-line2"></div>'
       + '<div class="hz-scroll' + (list.length && list.length < 4 ? ' few' : '') + '" id="hzScroll">' + list.map(slotHTML).join('') + '</div>'
-      + '<div class="hz-nav"><button type="button" id="hzPrev" aria-label="اللي قبله">→</button><span id="hzIdx">' + (list.length ? '01 / ' + String(list.length).padStart(2, '0') : '00 / 00') + '</span><button type="button" id="hzNext" aria-label="اللي بعده">←</button></div></section>';
+      + '<div class="hz-nav"><button type="button" id="hzPrev" aria-label="اللي قبله">→</button><span id="hzIdx" dir="ltr">' + (list.length ? '01 / ' + String(list.length).padStart(2, '0') : '00 / 00') + '</span><button type="button" id="hzNext" aria-label="اللي بعده">←</button></div></section>';
   }
 
   function sheetHTML() {
