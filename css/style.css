@@ -208,3 +208,9 @@ body:has(.sticky-buy) .fab{bottom:84px}body:has(.sticky-buy) .chat{bottom:156px}
   .pd{padding-bottom:104px}
   .sticky-buy{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
 }
+
+/* pill/footer clearance on phones */
+@media(max-width:600px){
+ body:has(.pill.on){padding-bottom:152px}
+ body:has(.pill.on) .fab{bottom:142px}
+}
