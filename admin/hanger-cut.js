@@ -5,7 +5,9 @@
    holes filled, 1.2px feather, background colour decontaminated from the soft edge. */
 (function (global) {
   'use strict';
-  var MAX_W = 1100;      // working resolution
+  var MAX_W = 2600;      // working resolution: never downscale below the photo's own size
+  var MIN_OUT = 1100;    // upscale each piece to at least this width
+  var SHARPEN = 0.5;     // light unsharp amount
   var TOL = 15;          // colour distance that still counts as background
   var MIN_ISLAND = 0.0015;
   var FEATHER = 1.2;
@@ -137,6 +139,42 @@
   }
   function toBlob(c) { return new Promise(function (res) { c.toBlob(res, 'image/png'); }); }
 
+  function upscale(c, minW) {
+    var cur = c;
+    while (cur.width < minW) {
+      var f = Math.min(2, minW / cur.width);
+      var n = document.createElement('canvas');
+      n.width = Math.round(cur.width * f); n.height = Math.round(cur.height * f);
+      var x = n.getContext('2d');
+      x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+      x.drawImage(cur, 0, 0, n.width, n.height);
+      cur = n;
+    }
+    return cur;
+  }
+
+  function sharpen(c, amount) {
+    if (!amount) return c;
+    var ctx = c.getContext('2d');
+    var im = ctx.getImageData(0, 0, c.width, c.height), d = im.data, w = c.width, h = c.height;
+    var copy = new Uint8ClampedArray(d), k = amount;
+    for (var y = 1; y < h - 1; y++) {
+      for (var x = 1; x < w - 1; x++) {
+        var i = (y * w + x) * 4;
+        if (copy[i + 3] < 10) continue;
+        for (var ch = 0; ch < 3; ch++) {
+          var j = i + ch, center = copy[j];
+          var nb = copy[j - 4] + copy[j + 4] + copy[j - w * 4] + copy[j + w * 4];
+          d[j] = center + k * (4 * center - nb) / 4;
+        }
+      }
+    }
+    ctx.putImageData(im, 0, 0);
+    return c;
+  }
+
+  function finish(c) { return sharpen(upscale(c, MIN_OUT), SHARPEN); }
+
   async function splitFlatLay(file) {
     var img = await loadImage(file), src = toData(img, MAX_W);
     var bm = backgroundMask(src.data.data, src.w, src.h);
@@ -146,7 +184,7 @@
     var made = [];
     for (var i = 0; i < sides.length; i++) {
       var c = cutSide(src, sides[i][0], sides[i][1], bm.bg);
-      if (c) made.push(c);
+      if (c) made.push(finish(c));
     }
     if (!made.length) return res;
     if (band) { res.front = { canvas: made[0], blob: await toBlob(made[0]), url: made[0].toDataURL('image/png') };
