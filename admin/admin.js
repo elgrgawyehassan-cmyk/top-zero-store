@@ -129,7 +129,8 @@
         <h3>الصور</h3><div class="imgs" id="im"></div><input type="file" accept="image/*" multiple id="up"><div class="hzf"><b>أو: صورة واحدة للوش والضهر</b><span>صورة واحدة فيها القطعة من قدام ومن ورا جنب بعض على خلفية سادة. تتقسم وتتشال الخلفية وتتحفظ مع المنتج.</span><input type="file" accept="image/*" id="hzf"><div id="hz"></div></div><h3>الألوان والمقاسات والمخزون</h3><p class="mut">أضف لوناً، ثم علّم على المقاسات المتوفرة واكتب الكمية بجانب كل مقاس. كرر لكل لون.</p>
         <div class="toolbar"><label>المخزن: <select id="wh">${whs.data.map((w) => `<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select></label></div><div id="vr"></div><button class="btn sm" id="av">+ إضافة لون</button>
         ${p && p.slug ? `<p class="mut">رابط صفحة الإعلان: <code>landing.html?p=${esc(p.slug)}</code></p>` : ''}
-        <p class="sbar" style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="sv">حفظ</button>${p ? '<button class="btn o" id="dl">حذف</button>' : ''}<button class="btn o" id="cx">إغلاق</button></p>`);
+        <p class="sbar" style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="sv">حفظ</button><button class="btn o" id="cx">إغلاق</button></p>
+        ${p ? '<div class="delrow"><button class="btn del" id="dl">حذف المنتج نهائياً</button><small class="mut">مش بيتم إلا بعد كتابة اسم المنتج. الأفضل أرشفته بدل الحذف.</small></div>' : ''}`);
       const drawI = () => { $('#im', m).innerHTML = imgs.map((i, n) => i.col ? '' : `<div class="${i.is_main ? 'm' : ''}"><img src="${esc(i.url)}"><br><button class="btn sm o" data-mk="${n}">رئيسية</button><button class="btn sm o" data-up="${n}">↑</button><button class="btn sm o" data-rm="${n}">✕</button></div>`).join('');
         $$('[data-mk]', m).forEach((b) => (b.onclick = () => { imgs.forEach((i, n) => (i.is_main = n === +b.dataset.mk)); drawI(); })); $$('[data-up]', m).forEach((b) => (b.onclick = () => { const n = +b.dataset.up; if (n) { [imgs[n - 1], imgs[n]] = [imgs[n], imgs[n - 1]]; drawI(); } })); $$('[data-rm]', m).forEach((b) => (b.onclick = () => { imgs.splice(+b.dataset.rm, 1); drawI(); })); };
       const SZ = ['S', 'M', 'L', 'XL', 'XXL', '3XL'], KD = ['2', '4', '6', '8', '10', '12', '14'], FR = ['Free Size'];
@@ -195,7 +196,12 @@
         catch (err) { hzBox.innerHTML = '<small class="e">تعذر فصل الصورة: ' + esc(err && err.message || err) + '</small>'; } };
       if (p && imgs.length) hzBox.innerHTML = `<small class="mut">الصورة الحالية: <img src="${esc((imgs.find((i) => i.is_main) || imgs[0]).url)}" style="width:34px;height:44px;object-fit:cover;border-radius:4px;vertical-align:middle"> — ارفع صورة جديدة فوق عشان تستبدلها.</small>`;
       $('#cx', m).onclick = m.close;
-      if (p) $('#dl', m).onclick = async () => { if (!confirm('حذف المنتج نهائياً؟ (الأفضل أرشفته)')) return; const r = await sb.from('products').delete().eq('id', p.id); if (r.error) return fail(r.error); toast('تم الحذف'); m.close(); V.products(view); };
+      if (p) $('#dl', m).onclick = async () => {
+        const want = String(p.name_ar || '').trim();
+        const typed = window.prompt('للتأكيد اكتب اسم المنتج زي ما هو:\n' + want);
+        if (typed === null) return;
+        if (typed.trim() !== want) { toast('الاسم مش مطابق — مفيش حذف', true); return; }
+        const r = await sb.from('products').delete().eq('id', p.id); if (r.error) return fail(r.error); toast('تم الحذف'); m.close(); V.products(view); };
       $('#sv', m).onclick = async () => {
         if (m.busy) return; const sb2 = $('#sv', m); m.busy = true; sb2.disabled = true; const oldTxt = sb2.textContent; sb2.textContent = 'جاري الحفظ...';
         try { await save(); } finally { m.busy = false; sb2.disabled = false; sb2.textContent = oldTxt; }
