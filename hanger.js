@@ -187,7 +187,13 @@
 
   function openCard(i) {
     var pc = state.list[i]; if (!pc) return; state.cur = i;
-    var p = pc.p || pc, im = pc.front ? [pc.front, pc.back || ''] : imgs(p);
+    var p = pc.p || pc, im = [];
+    if (pc.front) { im = [pc.front]; if (pc.back) im.push(pc.back); }
+    else {
+      var all = imgs(p); if (all[0]) im.push(all[0]);
+      var b2 = all[1];
+      if (b2 && /-back\.png$/i.test(String(b2)) && String(b2).replace(/-back\.png$/i, '') === String(all[0]).replace(/-front\.png$/i, '')) im.push(b2);
+    }
     $('#hzName').textContent = pieceLabel(pc);
     $('#hzPrice').textContent = TZ.money(p.price);
     var feats = String(p.features_ar || '').split(/\n+/).filter(Boolean);
@@ -201,6 +207,7 @@
       ? '<span class="hz-f a"><img src="' + im[0] + '" alt="">' + HANGER + '</span>' + (im[1] ? '<span class="hz-f b"><img src="' + im[1] + '" alt=""></span>' : '')
       : '<span class="hz-f a"><span class="hz-empty" style="inset:14px"><b>' + TZ.esc(p.name_ar || '') + '</b><span>الصورة قادمة</span></span></span>';
     $('#hzFlip').style.transform = 'rotateY(0deg)';
+    var tb = $('#hzTurn'); if (tb) { tb.disabled = im.length < 2; tb.style.opacity = im.length < 2 ? '.45' : ''; tb.textContent = im.length < 2 ? 'مفيش ضهر للقطعة دي' : 'اقلب القطعة'; }
     $('#hzGo').href = pieceHref(pc);
     $('#hzSheet').classList.add('on'); document.body.style.overflow = 'hidden';
   }
