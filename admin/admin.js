@@ -149,10 +149,11 @@
         $$('[data-co]', m).forEach((e) => (e.oninput = () => (cols[+e.dataset.co].old = e.value === '' ? undefined : +e.value))); $$('[data-cp]', m).forEach((e) => (e.oninput = () => (cols[+e.dataset.cp].price = e.value === '' ? undefined : +e.value)));
         $$('[data-ci]', m).forEach((b) => (b.onclick = () => { imgs.splice(+b.dataset.ci, 1); drawV(); }));
         $$('[data-cu]', m).forEach((e) => (e.onchange = async () => { await upl(e.files, cols[+e.dataset.cu]); drawV(); }));
-        $$('[data-hu]', m).forEach((e) => (e.onchange = async () => { const ci = +e.dataset.hu, f = e.target.files[0]; if (!f) return; const st = $('#hzs_' + ci, m);
+        $$('[data-hu]', m).forEach((e) => (e.onchange = async (ev) => { const ci = +e.dataset.hu, f = (ev.target.files || [])[0]; if (!f) return; const st = $('#hzs_' + ci, m);
           const cname = (cols[ci].color || '').trim(); if (!cname) { if (st) st.textContent = 'اكتب اسم اللون الأول.'; return; }
           if (st) st.textContent = 'جاري الفصل وإزالة الخلفية...';
-          await upl([f], cols[ci]); drawV(); }));
+          try { await upl([f], cols[ci]); if (st) st.textContent = 'تم ✓'; } catch (err) { if (st) st.textContent = 'فشل الرفع: ' + (err && err.message ? err.message : err); }
+          e.value = ''; drawV(); }));
         $$('[data-st]', m).forEach((e) => (e.onchange = () => { const [i, s] = e.dataset.st.split('|'), c = cols[+i]; if (!c.sizes[s]) c.sizes[s] = { on: false, q: 0 }; c.sizes[s].on = e.checked; const lb = e.closest('label'), q = $('[data-sq]', lb); lb.classList.toggle('on', e.checked); q.disabled = !e.checked; if (e.checked) { q.value = c.sizes[s].q || ''; q.focus(); } else q.value = ''; }));
         $$('[data-sq]', m).forEach((e) => (e.oninput = () => { const [i, s] = e.dataset.sq.split('|'); cols[+i].sizes[s].q = Math.max(0, parseInt(e.value, 10) || 0); }));
         $$('[data-cx]', m).forEach((b) => (b.onclick = () => { const c = cols[+b.dataset.cx]; if (Object.values(c.sizes).some((o) => o.id) && !confirm('حذف هذا اللون وكل مقاساته من المنتج؟')) return; cols.splice(+b.dataset.cx, 1); drawV(); })); };
