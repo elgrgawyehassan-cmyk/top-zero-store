@@ -96,3 +96,13 @@ body.adm::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none
 
 .admcr{padding:14px 12px;text-align:center;font-size:12px;font-weight:700;opacity:.7;color:var(--lime)}
 .sb h3 img{background:var(--bg)}
+
+/* hanger single-image splitter inside the product form */
+.hzf{margin:12px 0;padding:12px;border:2px dashed #d9d9d3;border-radius:10px;background:#fafaf8}
+.hzf>b{display:block;font-size:14px;margin-bottom:4px}
+.hzf>span{display:block;color:#8a8a85;font-size:12px;font-weight:700;margin-bottom:8px;line-height:1.6}
+.hzf input[type=file]{font-size:13px}
+.hzp{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:10px}
+.hzp>div{background:#fff;border:1px solid #e6e6e0;border-radius:8px;padding:6px;text-align:center;background-image:linear-gradient(45deg,#f3f3ef 25%,transparent 25%),linear-gradient(-45deg,#f3f3ef 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#f3f3ef 75%),linear-gradient(-45deg,transparent 75%,#f3f3ef 75%);background-size:14px 14px;background-position:0 0,0 7px,7px -7px,-7px 0}
+.hzp img{width:86px;height:112px;object-fit:contain;display:block}
+.hzp small{display:block;font-size:11px;color:#6b6b66;font-weight:700;margin-top:4px}
