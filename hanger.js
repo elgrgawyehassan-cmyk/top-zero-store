@@ -31,6 +31,9 @@
   + '.hz-meta em{font-style:normal;background:#b8f43c;color:#101010;font-weight:900;font-size:13px;padding:5px 12px;box-shadow:2px 2px 0 #0b0b0b;white-space:nowrap;flex:0 0 auto}'
   + '.hz-meta a{background:#0b0b0b;color:#fff;text-decoration:none;font-weight:800;font-size:13px;padding:9px 16px;border-radius:24px;white-space:nowrap;flex:0 0 auto}'
   + '.hz-meta a.hz-cta{background:#b8f43c;color:#101010;box-shadow:2px 2px 0 #0b0b0b}'
+  + '.hz-sec-h{display:flex;align-items:center;justify-content:space-between;gap:12px}'
+  + '.hz-more{color:#101010;background:#b8f43c;text-decoration:none;font-weight:900;font-size:13px;padding:8px 14px;border-radius:22px;box-shadow:2px 2px 0 #0b0b0b;white-space:nowrap}'
+  + '.hz-home{margin:26px 0 10px}'
   + '.hz-hero{cursor:pointer}'
   + '.hz-page{padding:18px 0 30px}.hz-page>h1{font-size:26px;font-weight:900;margin:0 18px 4px}.hz-page>p.mut{margin:0 18px 10px;color:#8a8a85;font-size:13px;font-weight:700}'
   + '.hz-page .hz-sec{margin-top:0}.hz-page .hz-sec-h{display:none}'
@@ -84,7 +87,7 @@
   + '.hz-card .hz-acts button,.hz-card .hz-acts a{flex:1;text-align:center;text-decoration:none;border:1px solid #e2e2dd;border-radius:8px;padding:11px;font-weight:900;font-size:13px;cursor:pointer;color:inherit;background:#fff}'
   + '.hz-card .hz-acts .go{background:#0b0b0b;color:#fff;border-color:#0b0b0b}'
   + '@media(max-width:600px){.hz-stage{max-height:min(52svh,470px)}.hz-meta{padding:0 12px 14px}}'
-  + '@media(max-width:600px){.hz-stage{max-height:min(46svh,430px)}body{padding-bottom:92px}.off-bub,.off-pop{display:none}}';
+  + '@media(max-width:600px){.hz-stage{max-height:min(48svh,calc(100vw * 0.95))}body{padding-bottom:104px}.off-bub,.off-pop{display:none}.hz-meta{padding:2px 10px 6px}.hz-meta b{font-size:16px}.hz-meta em,.hz-meta a{font-size:12px;padding:8px 12px}}';
 
   var state = { list: [], rot: 0, cur: 0 };
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -127,6 +130,13 @@
 
   function railHTML(list) {
     return '<section class="hz-sec" id="hzSec"><div class="hz-sec-h"><h2>على الحديدة</h2><span>' + (list.length ? 'كل القطع' : '') + '</span></div>'
+      + '<div class="hz-line2"></div>'
+      + '<div class="hz-scroll' + (list.length && list.length < 4 ? ' few' : '') + '" id="hzScroll">' + list.map(slotHTML).join('') + '</div>'
+      + '<div class="hz-nav"><button type="button" id="hzPrev" aria-label="اللي قبله">→</button><span id="hzIdx">' + (list.length ? '01 / ' + String(list.length).padStart(2, '0') : '00 / 00') + '</span><button type="button" id="hzNext" aria-label="اللي بعده">←</button></div></section>';
+  }
+
+  function homeSecHTML(list) {
+    return '<section class="hz-sec hz-home" id="hzSec"><div class="hz-sec-h"><h2>الشماعة</h2><a class="hz-more" href="hanger.html">شوف الشماعة كلها ←</a></div>'
       + '<div class="hz-line2"></div>'
       + '<div class="hz-scroll' + (list.length && list.length < 4 ? ' few' : '') + '" id="hzScroll">' + list.map(slotHTML).join('') + '</div>'
       + '<div class="hz-nav"><button type="button" id="hzPrev" aria-label="اللي قبله">→</button><span id="hzIdx">' + (list.length ? '01 / ' + String(list.length).padStart(2, '0') : '00 / 00') + '</span><button type="button" id="hzNext" aria-label="اللي بعده">←</button></div></section>';
@@ -216,15 +226,12 @@
       wireRail();
       return;
     }
-    var hero = document.querySelector('#app .hero');
-    var p = list[0];
-    if (hero && p && imgs(p).length) {
-      hero.outerHTML = heroHTML(p);
-      wire();
-      var go = function () { location.href = 'hanger.html'; };
-      $('#hzCta').addEventListener('click', function (e) { e.preventDefault(); go(); });
-      $('#hzHero').addEventListener('click', function (e) { if (e.target.closest('a')) return; go(); });
-    }
+    var wrap = document.querySelector('#app .wrap') || document.getElementById('app');
+    if (!wrap || !list.length) return;
+    var box = document.createElement('div');
+    box.innerHTML = homeSecHTML(list);
+    wrap.appendChild(box.firstChild);
+    wireRail();
   }
 
   function start() {
