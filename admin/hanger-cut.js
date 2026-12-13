@@ -68,7 +68,7 @@
     for (i = 0; i < w * h; i++) conn[i] = (L.lab[i] >= 0 && edge[L.lab[i]]) ? 1 : 0;
     return { conn: conn, bg: bg };
   }
-  function cleanForeground(conn, w, h) {
+  function cleanForeground(conn, w, h, d, sw, x0, bg) {
     var fg = new Uint8Array(w * h), i;
     for (i = 0; i < w * h; i++) fg[i] = conn[i] ? 0 : 1;
     var L = label(fg, w, h), sizes = new Int32Array(L.n), min = Math.max(40, MIN_ISLAND * w * h);
@@ -79,7 +79,25 @@
     var L2 = label(inv, w, h), touch = {}, x, y;
     for (x = 0; x < w; x++) { if (L2.lab[x] >= 0) touch[L2.lab[x]] = 1; if (L2.lab[(h - 1) * w + x] >= 0) touch[L2.lab[(h - 1) * w + x]] = 1; }
     for (y = 0; y < h; y++) { if (L2.lab[y * w] >= 0) touch[L2.lab[y * w]] = 1; if (L2.lab[y * w + w - 1] >= 0) touch[L2.lab[y * w + w - 1]] = 1; }
-    for (i = 0; i < w * h; i++) if (!fg[i] && L2.lab[i] >= 0 && !touch[L2.lab[i]]) fg[i] = 1;
+    if (!d) { for (i = 0; i < w * h; i++) if (!fg[i] && L2.lab[i] >= 0 && !touch[L2.lab[i]]) fg[i] = 1; return fg; }
+    // a hole that is still the backdrop's own colour is a gap in the garment (arm vs body), not print: leave it transparent
+    var acc = {}, cnt = {};
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      i = y * w + x;
+      if (fg[i] || L2.lab[i] < 0) continue;
+      var id = L2.lab[i], si = (y * sw + (x0 + x)) * 4;
+      if (!acc[id]) { acc[id] = [0, 0, 0]; cnt[id] = 0; }
+      acc[id][0] += d[si]; acc[id][1] += d[si + 1]; acc[id][2] += d[si + 2]; cnt[id]++;
+    }
+    for (i = 0; i < w * h; i++) {
+      if (fg[i] || L2.lab[i] < 0) continue;
+      var k2 = L2.lab[i];
+      if (touch[k2]) continue;
+      var m = acc[k2], n2 = cnt[k2] || 1;
+      var dr = m[0] / n2 - bg[0], dg = m[1] / n2 - bg[1], db = m[2] / n2 - bg[2];
+      if (Math.sqrt(dr * dr + dg * dg + db * db) < 34) continue;
+      fg[i] = 1;
+    }
     return fg;
   }
   function blur(a, w, h, sigma) {
@@ -102,7 +120,7 @@
   function cutSide(src, x0, x1, bg) {
     var w = x1 - x0, h = src.h, d = src.data.data, conn = new Uint8Array(w * h), i, x, y;
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) conn[y * w + x] = src.conn[y * src.w + (x0 + x)];
-    var fg = cleanForeground(conn, w, h);
+    var fg = cleanForeground(conn, w, h, d, src.w, x0, bg);
     var soft = blur(Float32Array.from(fg), w, h, FEATHER);
     var out = document.createElement('canvas'); out.width = w; out.height = h;
     var octx = out.getContext('2d'), img = octx.createImageData(w, h), o = img.data;
