@@ -71,7 +71,7 @@
   + '.hz-sec-h h2{margin:0;font-size:20px;font-weight:900}'
   + '.hz-sec-h span{font-size:12px;color:#8a8a85;font-weight:800}'
   + '.hz-line2{height:7px;border-radius:2px;background:#0b0b0b;box-shadow:0 4px 10px #0001;margin:0 4px}'
-  + '.hz-scroll{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 0 6px;scrollbar-width:none}'
+  + '.hz-scroll{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 0 6px;scrollbar-width:none;touch-action:pan-x;cursor:grab;-webkit-overflow-scrolling:touch}' + '.hz-scroll.dragging{scroll-snap-type:none;cursor:grabbing;scroll-behavior:auto}'
   + '.hz-scroll::-webkit-scrollbar{display:none}'
   + '.hz-scroll.few{justify-content:center}'
   + '.hz-slot{position:relative;flex:0 0 auto;width:clamp(150px,29vw,214px);scroll-snap-align:center;padding-top:46px}'
@@ -255,8 +255,35 @@
 
   function wireRail() {
     var sc = $('#hzScroll'); if (!sc) return;
-    $('#hzPrev').addEventListener('click', function () { sc.scrollBy({ left: sc.clientWidth * -0.6, behavior: 'smooth' }); });
-    $('#hzNext').addEventListener('click', function () { sc.scrollBy({ left: sc.clientWidth * 0.6, behavior: 'smooth' }); });
+    var rtl = getComputedStyle(sc).direction === 'rtl';
+    var step = function () { return Math.max(200, sc.clientWidth * 0.7); };
+    $('#hzPrev').addEventListener('click', function () { sc.scrollBy({ left: (rtl ? 1 : -1) * step(), behavior: 'smooth' }); });
+    $('#hzNext').addEventListener('click', function () { sc.scrollBy({ left: (rtl ? -1 : 1) * step(), behavior: 'smooth' }); });
+    var drag = null;
+    sc.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      drag = { x: e.clientX, left: sc.scrollLeft, moved: 0, id: e.pointerId };
+      sc.classList.add('dragging');
+    });
+    sc.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.x;
+      if (Math.abs(dx) > drag.moved) drag.moved = Math.abs(dx);
+      if (drag.moved > 8) {
+        if (sc.setPointerCapture) { try { sc.setPointerCapture(e.pointerId); } catch (err) {} }
+        sc.scrollLeft = drag.left - dx;
+        if (e.cancelable) e.preventDefault();
+      }
+    });
+    var end = function () {
+      if (!drag) return;
+      var m = drag.moved; drag = null;
+      sc.classList.remove('dragging');
+      if (m > 8) { sc.dataset.dragged = '1'; setTimeout(function () { delete sc.dataset.dragged; }, 80); }
+    };
+    sc.addEventListener('pointerup', end);
+    sc.addEventListener('pointercancel', end);
+    sc.addEventListener('pointerleave', end);
   }
 
   function build(list) {
@@ -264,6 +291,8 @@
     state.list = list;
     var d0 = document.createElement('div'); d0.innerHTML = sheetHTML(); document.body.appendChild(d0.firstChild);
     document.addEventListener('click', function (e) {
+      var hzsc = document.getElementById('hzScroll');
+      if (hzsc && hzsc.dataset.dragged === '1') return;
       var fp = e.target.closest ? e.target.closest('[data-flip]') : null;
       if (fp) { var box = fp.querySelector('.hz-flip2'); if (box && !box.classList.contains('nob')) box.classList.toggle('on'); return; }
       var t = e.target.closest ? e.target.closest('[data-i]') : null;
