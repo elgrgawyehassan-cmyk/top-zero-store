@@ -51,10 +51,13 @@
   }
   function backgroundMask(d, w, h) {
     var bg = borderColor(d, w, h), near = new Uint8Array(w * h), i, dr, dg, db, dist;
+    var t1 = bg[0] - bg[1], t2 = bg[1] - bg[2];      // the background's own tint
     for (i = 0; i < w * h; i++) {
-      dr = d[i * 4] - bg[0]; dg = d[i * 4 + 1] - bg[1]; db = d[i * 4 + 2] - bg[2];
+      var r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
+      dr = r - bg[0]; dg = g - bg[1]; db = b - bg[2];
       dist = Math.sqrt(dr * dr + dg * dg + db * db);
-      near[i] = dist < TOL ? 1 : 0;
+      var tint = Math.abs((r - g) - t1) < 11 && Math.abs((g - b) - t2) < 11;
+      near[i] = (dist < TOL && tint) ? 1 : 0;
     }
     var L = label(near, w, h), edge = {}, x, y;
     for (x = 0; x < w; x++) { if (L.lab[x] >= 0) edge[L.lab[x]] = 1; if (L.lab[(h - 1) * w + x] >= 0) edge[L.lab[(h - 1) * w + x]] = 1; }
