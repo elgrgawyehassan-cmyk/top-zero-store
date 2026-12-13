@@ -29,9 +29,10 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 /* ---------- rail scroller ---------- */
 .wrap{position:relative}
 .scroller{display:flex;gap:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scroll-behavior:smooth;padding:0 0 14px;scrollbar-width:none;touch-action:pan-x}
+.scroller.few{justify-content:center}
 .scroller::-webkit-scrollbar{display:none}
-.slot{position:relative;flex:0 0 auto;width:clamp(150px,32vw,230px);scroll-snap-align:center;padding-top:calc(var(--rail) + 26px)}
-.slot .bar{position:absolute;top:var(--rail);left:0;right:0;height:8px;border-radius:2px;background:var(--ink);box-shadow:0 5px 12px #0002}
+.slot{position:relative;flex:0 0 auto;width:clamp(160px,30vw,236px);scroll-snap-align:center;padding-top:calc(var(--rail) + 26px)}
+.rail-line{position:absolute;top:var(--rail);left:0;right:0;height:8px;border-radius:2px;background:var(--ink);box-shadow:0 5px 12px #0002;z-index:1;pointer-events:none}
 .slot .hook{position:absolute;top:calc(var(--rail) - 13px);left:50%;transform:translateX(-50%);width:44px;height:52px;fill:none;stroke:var(--ink);stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;z-index:3}
 .piece{display:block;width:100%;padding:0;position:relative}
 .hang{position:relative;display:block;width:100%;aspect-ratio:720/968;z-index:2}
@@ -50,6 +51,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .nav{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0 6px}
 .nav button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:16px;background:var(--paper)}
 .nav span{font:800 11px/1 Cairo,system-ui,sans-serif;color:var(--muted);min-width:64px;text-align:center}
+.empty-rail{display:grid;place-items:center;gap:6px;min-height:180px;border:1.5px dashed #d9d9d3;border-radius:10px;margin:6px 0 10px;color:var(--muted);font-weight:800;font-size:13px;text-align:center;padding:18px}
 .credit{text-align:center;color:var(--muted);font:700 11px/1.6 Cairo,system-ui,sans-serif;padding:16px 0 26px}
 
 /* ---------- sheet ---------- */
@@ -87,6 +89,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
   </div>
 
   <div class="wrap">
+    <div class="rail-line" aria-hidden="true"></div>
     <div class="scroller" id="scroller" aria-label="منتجات معلقة"></div>
   </div>
 
@@ -129,7 +132,7 @@ function slotHTML(p,i){
     ? `<span class="hang"><span class="flip" data-i="${i}"><span class="f a"><img src="${im.front}" alt="${p.name_ar}" loading="lazy"></span><span class="f b"><img src="${im.back}" alt="${p.name_ar} من ورا" loading="lazy"></span></span>${HANGER}</span>`
     : `<span class="hang"><div class="empty"><b>${p.name_ar}</b><span>الصورة قادمة</span></div></span>`;
   return `<div class="slot" data-i="${i}">
-    <div class="bar" aria-hidden="true"></div>${HOOK}
+    ${HOOK}
     <button type="button" class="piece" data-open="${i}" aria-label="افتح كارت ${p.name_ar}">${body}</button>
     <button type="button" class="pill" data-open="${i}">${money(p.price)}</button>
     <span class="nm">${p.name_ar}</span>
@@ -167,18 +170,32 @@ $('prev').onclick=()=>$('scroller').scrollBy({left:$('scroller').clientWidth*-0.
 $('next').onclick=()=>$('scroller').scrollBy({left:$('scroller').clientWidth*0.6,behavior:'smooth'});
 
 (async()=>{
+  const H={apikey:KEY,Authorization:'Bearer '+KEY};
+  let rows=[];
   try{
-    const r=await fetch(SB+'/rest/v1/products?select=id,slug,name_ar,name_en,price,features_ar,desc_ar&status=eq.active&order=created_at.desc&limit=24',{headers:{apikey:KEY,Authorization:'Bearer '+KEY}});
-    const rows=await r.json();
-    const vr=await fetch(SB+'/rest/v1/product_variants?select=product_id,size,color,price',{headers:{apikey:KEY,Authorization:'Bearer '+KEY}}).then(x=>x.ok?x.json():[]).catch(()=>[]);
-    items=(Array.isArray(rows)?rows:[]).map(p=>{
-      const v=(Array.isArray(vr)?vr:[]).filter(x=>x.product_id===p.id);
-      const sizes=[...new Set(v.map(x=>x.size).filter(Boolean))].sort((a,b)=>{const o=['S','M','L','XL','XXL','3XL'];return o.indexOf(a)-o.indexOf(b);});
-      const colors=[...new Set(v.map(x=>x.color).filter(Boolean))];
-      return {...p,sizes,color_ar:colors.join(' / ')};
-    });
-  }catch(e){ items=[]; }
-  if(!items.length) items=[{slug:'',name_ar:'مفيش منتجات متاحة دلوقتي',price:0,features_ar:''}];
+    let r=await fetch(SB+'/rest/v1/products?select=id,slug,name_ar,name_en,price,features_ar,desc_ar&status=eq.active&order=created_at.desc&limit=24',{headers:H});
+    if(r.ok) rows=await r.json();
+    if(!Array.isArray(rows)||!rows.length){
+      r=await fetch(SB+'/rest/v1/products?select=id,slug,name_ar,name_en,price,features_ar,desc_ar&limit=24',{headers:H});
+      if(r.ok) rows=await r.json();
+    }
+  }catch(e){ rows=[]; }
+  let vr=[];
+  if(Array.isArray(rows)&&rows.length){
+    const ids=rows.map(p=>p.id).filter(Boolean).join(',');
+    try{
+      const r=await fetch(SB+'/rest/v1/product_variants?select=product_id,size,color&product_id=in.('+ids+')',{headers:H});
+      if(r.ok) vr=await r.json();
+    }catch(e){ vr=[]; }
+  }
+  items=(Array.isArray(rows)?rows:[]).filter(p=>p&&p.slug).map(p=>{
+    const v=(Array.isArray(vr)?vr:[]).filter(x=>x.product_id===p.id);
+    const o=['S','M','L','XL','XXL','3XL'];
+    const sizes=[...new Set(v.map(x=>x.size).filter(Boolean))].sort((a,b)=>((o.indexOf(a)+9)%9)-((o.indexOf(b)+9)%9));
+    const colors=[...new Set(v.map(x=>x.color).filter(Boolean))];
+    return {...p,sizes,color_ar:colors.join(' / ')};
+  });
+  if(items.length && items.length<4) $('scroller').classList.add('few');
   render();
 })();
 </script>
