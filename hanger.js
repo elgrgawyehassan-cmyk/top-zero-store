@@ -83,7 +83,8 @@
   + '.hz-card .hz-acts{display:flex;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid #eee}'
   + '.hz-card .hz-acts button,.hz-card .hz-acts a{flex:1;text-align:center;text-decoration:none;border:1px solid #e2e2dd;border-radius:8px;padding:11px;font-weight:900;font-size:13px;cursor:pointer;color:inherit;background:#fff}'
   + '.hz-card .hz-acts .go{background:#0b0b0b;color:#fff;border-color:#0b0b0b}'
-  + '@media(max-width:600px){.hz-stage{max-height:min(52svh,470px)}.hz-meta{padding:0 12px 14px}}';
+  + '@media(max-width:600px){.hz-stage{max-height:min(52svh,470px)}.hz-meta{padding:0 12px 14px}}'
+  + '@media(max-width:600px){.hz-stage{max-height:min(46svh,430px)}body{padding-bottom:92px}.off-bub,.off-pop{display:none}}';
 
   var state = { list: [], rot: 0, cur: 0 };
   var $ = function (s, r) { return (r || document).querySelector(s); };
