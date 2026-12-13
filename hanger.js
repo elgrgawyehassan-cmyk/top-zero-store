@@ -47,6 +47,12 @@
   + '.hz-sec-h{display:flex;align-items:center;justify-content:space-between;gap:12px}'
   + '.hz-more{color:#101010;background:#b8f43c;text-decoration:none;font-weight:900;font-size:13px;padding:8px 14px;border-radius:22px;box-shadow:2px 2px 0 #0b0b0b;white-space:nowrap}'
   + '.hz-home{margin:26px 0 10px}'
+  + '.hz-flip2{position:relative;display:block;width:100%;height:100%;transition:transform .55s cubic-bezier(.6,0,.3,1);transform-style:preserve-3d}'
+  + '.hz-flip2 img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backface-visibility:hidden}'
+  + '.hz-flip2 img.b{transform:rotateY(180deg)}'
+  + '.hz-flip2.on{transform:rotateY(180deg)}'
+  + '.hz-flip2.nob img{position:relative}'
+  + '.hz-nm{text-decoration:none;color:inherit}'
   + '.hz-hero{cursor:pointer}'
   + '.hz-page{padding:18px 0 30px}.hz-page>h1{font-size:26px;font-weight:900;margin:0 18px 4px}.hz-page>p.mut{margin:0 18px 10px;color:#8a8a85;font-size:13px;font-weight:700}'
   + '.hz-page .hz-sec{margin-top:0}.hz-page .hz-sec-h{display:none}'
@@ -157,11 +163,14 @@
   function pieceHref(pc) { return 'product.html?slug=' + encodeURIComponent(pc.p.slug) + (pc.color ? '&color=' + encodeURIComponent(pc.color) : ''); }
   function hasCut(p) { return !!(CUT[p.slug] && CUT[p.slug].front); }
   function slotHTML(pc, i) {
-    var lab = pieceLabel(pc), cut = isCut(pc.front) || hasCut(pc.p);
-    var body = '<span class="hz-hang"><img src="' + pc.front + '" alt="' + TZ.esc(lab) + '" loading="lazy"></span>';
-    return '<div class="hz-slot">' + (cut ? HOOK : '') + '<a class="hz-piece" href="' + pieceHref(pc) + '">' + body + '</a>'
+    var lab = pieceLabel(pc), cut = isCut(pc.front) || hasCut(pc.p), hasBack = !!pc.back;
+    var body = '<span class="hz-hang"><span class="hz-flip2' + (hasBack ? '' : ' nob') + '">'
+      + '<img class="f" src="' + pc.front + '" alt="' + TZ.esc(lab) + '" loading="lazy">'
+      + (hasBack ? '<img class="b" src="' + pc.back + '" alt="' + TZ.esc(lab) + ' من ورا" loading="lazy">' : '')
+      + '</span></span>';
+    return '<div class="hz-slot">' + (cut ? HOOK : '') + '<button type="button" class="hz-piece" data-flip="' + i + '"' + (hasBack ? '' : ' title="الضهر لسه مش متقسم"') + '>' + body + '</button>'
       + '<button type="button" class="hz-pill" data-i="' + i + '">' + TZ.money(pc.p.price) + '</button>'
-      + '<span class="hz-nm">' + TZ.esc(lab) + '</span></div>';
+      + '<a class="hz-nm" href="' + pieceHref(pc) + '">' + TZ.esc(lab) + '</a></div>';
   }
 
   function railHTML(list) {
@@ -255,6 +264,8 @@
     state.list = list;
     var d0 = document.createElement('div'); d0.innerHTML = sheetHTML(); document.body.appendChild(d0.firstChild);
     document.addEventListener('click', function (e) {
+      var fp = e.target.closest ? e.target.closest('[data-flip]') : null;
+      if (fp) { var box = fp.querySelector('.hz-flip2'); if (box && !box.classList.contains('nob')) box.classList.toggle('on'); return; }
       var t = e.target.closest ? e.target.closest('[data-i]') : null;
       if (t && t.closest('#hzSec')) openCard(+t.dataset.i);
       if (e.target.id === 'hzSheet') closeCard();
