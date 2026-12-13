@@ -78,7 +78,12 @@
     document.body.appendChild(d);
   }
 
-  function imgs(p) { try { return (TZ.imgs(p) || []).filter(Boolean); } catch (e) { return []; } }
+  var CUT = { 'melton-hoodie-76u9': { front: 'hang/5-front-720.webp', back: 'hang/7-back-720.webp' } };
+  function imgs(p) {
+    var c = CUT[p.slug];
+    if (c) return [c.front, c.back];
+    try { return (TZ.imgs(p) || []).filter(Boolean); } catch (e) { return []; }
+  }
 
   function heroHTML(p) {
     var im = imgs(p), front = im[0], back = im[1] || '';
