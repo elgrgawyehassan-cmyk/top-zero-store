@@ -45,9 +45,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset
 .rail:after{right:-6px}
 
 /* the garment hangs from the rail */
-.rig{position:absolute;top:calc(var(--rail) + var(--hook));left:50%;transform:translateX(-50%) rotateY(var(--rot,0deg));transform-origin:50% -42px;transform-style:preserve-3d;height:calc(100% - var(--rail) - var(--hook) - 18px);aspect-ratio:720/970;width:auto;z-index:3;will-change:transform}
-.hook{position:absolute;top:calc(var(--hook) * -1 - 14px);left:50%;transform:translateX(-50%);width:52px;height:40px;z-index:4;overflow:visible;fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.hanger{position:absolute;top:-28px;left:50%;transform:translateX(-50%);width:88%;height:auto;z-index:0;overflow:visible;pointer-events:none}
+.rig{position:absolute;top:calc(var(--rail) + var(--hook));left:50%;transform:translateX(-50%) rotateY(var(--rot,0deg));transform-origin:50% 0;transform-style:preserve-3d;height:calc(100% - var(--rail) - var(--hook) - 18px);aspect-ratio:720/970;width:auto;z-index:3;will-change:transform}
+.hook{position:absolute;top:calc(var(--rail) - 14px);left:50%;transform:translateX(-50%);width:52px;height:60px;z-index:6;overflow:visible;fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.hanger{position:absolute;top:7%;left:50%;transform:translateX(-50%);width:80%;height:auto;z-index:0;overflow:visible;pointer-events:none}
 .hanger path{fill:none;stroke:var(--ink);stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
 .hanger .grip{stroke:var(--lime);stroke-width:7}
 .flipwrap{position:absolute;inset:0;transform-style:preserve-3d;z-index:2}
@@ -139,9 +139,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset
     <span class="stage-cap" aria-hidden="true"><i></i> TOP ZERO STUDIO</span>
     <span class="stage-hint" data-t="hint">اسحب لتدوير القطعة</span>
     <div class="rail" aria-hidden="true"></div>
+    <svg class="hook" viewBox="0 0 52 60" aria-hidden="true"><path d="M26 60V18a11 11 0 0 1 22 0v8"/></svg>
 
     <div class="rig">
-      <svg class="hook" viewBox="0 0 52 40" aria-hidden="true"><path d="M26 40V18a11 11 0 0 1 22 0v8"/></svg>
       <svg class="hanger" viewBox="0 0 300 104" aria-hidden="true">
         <path class="grip" d="M150 6v10"/>
         <path d="M150 16 10 92h280z"/>
