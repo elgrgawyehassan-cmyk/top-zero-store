@@ -47,8 +47,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset
 /* the garment hangs from the rail */
 .rig{position:absolute;top:calc(var(--rail) + var(--hook));left:50%;transform:translateX(-50%) rotateY(var(--rot,0deg));transform-origin:50% 0;transform-style:preserve-3d;height:calc(100% - var(--rail) - var(--hook) - 18px);aspect-ratio:720/970;width:auto;z-index:3;will-change:transform}
 .hook{position:absolute;top:calc(var(--rail) - 14px);left:50%;transform:translateX(-50%);width:52px;height:60px;z-index:6;overflow:visible;fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.hanger{position:absolute;top:7%;left:50%;transform:translateX(-50%);width:80%;height:auto;z-index:0;overflow:visible;pointer-events:none}
-.hanger path{fill:none;stroke:var(--ink);stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
+.hanger{position:absolute;top:0;left:50%;transform:translateX(-50%);width:66%;height:auto;z-index:3;overflow:visible;pointer-events:none}
+.hanger path{fill:none;stroke:var(--ink);stroke-width:4.4;stroke-linejoin:round;stroke-linecap:round}
 .hanger .grip{stroke:var(--lime);stroke-width:7}
 .flipwrap{position:absolute;inset:0;transform-style:preserve-3d;z-index:2}
 .flipper{position:absolute;inset:0;transform-style:preserve-3d}
@@ -142,14 +142,23 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset
     <svg class="hook" viewBox="0 0 52 60" aria-hidden="true"><path d="M26 60V18a11 11 0 0 1 22 0v8"/></svg>
 
     <div class="rig">
-      <svg class="hanger" viewBox="0 0 300 104" aria-hidden="true">
-        <path class="grip" d="M150 6v10"/>
-        <path d="M150 16 10 92h280z"/>
-        <path d="M22 92h256"/>
-      </svg>
       <div class="flipwrap" id="flipwrap">
         <div class="flipper" id="flipper">
-          <div class="face front"><img id="imgFront" src="hang/5-front-720.webp" alt="القطعة من قدام" draggable="false"></div>
+          <div class="face front"><img id="imgFront" src="hang/5-front-720.webp" alt="القطعة من قدام" draggable="false">
+      <svg class="hanger" viewBox="0 0 300 128" aria-hidden="true">
+        <defs>
+          <linearGradient id="hangerFade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff" stop-opacity="1"/>
+            <stop offset=".34" stop-color="#fff" stop-opacity="1"/>
+            <stop offset=".92" stop-color="#fff" stop-opacity="0"/>
+          </linearGradient>
+          <mask id="hangerMask"><rect x="0" y="0" width="300" height="128" fill="url(#hangerFade)"/></mask>
+        </defs>
+        <g mask="url(#hangerMask)">
+          <path d="M150 2 C150 16 140 22 124 30 C96 44 62 58 26 72"/>
+          <path d="M150 2 C150 16 160 22 176 30 C204 44 238 58 274 72"/>
+        </g>
+      </svg></div>
           <div class="face back"><img id="imgBack" src="hang/7-back-720.webp" alt="القطعة من ورا" draggable="false"></div>
         </div>
       </div>
