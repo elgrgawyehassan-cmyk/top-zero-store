@@ -48,7 +48,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset
 /* the garment hangs from the rail */
 .rig{position:absolute;top:calc(var(--rail) + var(--hook));left:50%;transform:translateX(-50%) rotateY(var(--rot,0deg));transform-origin:50% 0;transform-style:preserve-3d;height:calc(100% - var(--rail) - var(--hook) - 30px);aspect-ratio:720/970;width:auto;z-index:3;will-change:transform}
 .hook{position:absolute;top:calc(var(--rail) - 14px);left:50%;transform:translateX(-50%);width:52px;height:60px;z-index:6;overflow:visible;fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.hanger{position:absolute;top:0;left:50%;transform:translateX(-50%);width:66%;height:auto;z-index:3;overflow:visible;pointer-events:none;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.hanger{position:absolute;top:11%;left:50%;transform:translateX(-50%);width:26%;height:auto;z-index:3;overflow:visible;pointer-events:none;-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .hanger path{fill:none;stroke:var(--ink);stroke-width:4.4;stroke-linejoin:round;stroke-linecap:round}
 .hanger .grip{stroke:var(--lime);stroke-width:7}
 .flipwrap{position:absolute;inset:0;transform-style:preserve-3d;z-index:2}
@@ -151,11 +151,11 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset
       <svg class="hanger" viewBox="0 0 300 128" aria-hidden="true">
         <defs>
           <filter id="hangerSoft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="8"/></filter>
-          <mask id="hangerMask"><ellipse cx="160" cy="50" rx="80" ry="40" fill="#fff" filter="url(#hangerSoft)"/></mask>
+          <mask id="hangerMask"><ellipse cx="150" cy="30" rx="54" ry="26" fill="#fff" filter="url(#hangerSoft)"/></mask>
         </defs>
         <g mask="url(#hangerMask)">
-          <path d="M150 2 C150 16 140 22 124 30 C102 42 76 56 52 70"/>
-          <path d="M150 2 C150 16 160 22 176 30 C198 42 224 56 248 70"/>
+          <path d="M150 4 C150 15 144 20 135 25 C126 30 116 34 108 38"/>
+          <path d="M150 4 C150 15 156 20 165 25 C174 30 184 34 192 38"/>
         </g>
       </svg></div>
           <div class="face back"><img id="imgBack" src="hang/7-back-720.webp" alt="القطعة من ورا" draggable="false"></div>
