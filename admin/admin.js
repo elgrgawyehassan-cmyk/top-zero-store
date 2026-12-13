@@ -150,21 +150,9 @@
         $$('[data-ci]', m).forEach((b) => (b.onclick = () => { imgs.splice(+b.dataset.ci, 1); drawV(); }));
         $$('[data-cu]', m).forEach((e) => (e.onchange = async () => { await upl(e.files, cols[+e.dataset.cu]); drawV(); }));
         $$('[data-hu]', m).forEach((e) => (e.onchange = async () => { const ci = +e.dataset.hu, f = e.target.files[0]; if (!f) return; const st = $('#hzs_' + ci, m);
-          if (!window.HangerCut) { if (st) st.textContent = 'أداة الفصل مش محمّلة، حدّث الصفحة.'; return; }
+          const cname = (cols[ci].color || '').trim(); if (!cname) { if (st) st.textContent = 'اكتب اسم اللون الأول.'; return; }
           if (st) st.textContent = 'جاري الفصل وإزالة الخلفية...';
-          try { const r = await HangerCut.splitFlatLay(f); if (!r.front) { if (st) st.textContent = 'مش لاقي القطعة في الصورة، جرّب صورة أوضح.'; return; }
-            const cname = (cols[ci].color || '').trim(); if (!cname) { if (st) st.textContent = 'اكتب اسم اللون الأول.'; return; }
-            const slugc = cname.replace(/\s+/g, '-').replace(/[^\p{L}\p{N}-]/gu, '');
-            const stamp = Date.now() + '-' + Math.random().toString(36).slice(2, 6);
-            let n = 0;
-            for (const k of ['front', 'back']) { const side = r[k]; if (!side) continue;
-              const path = `hz-${stamp}-${slugc}-${k}.png`;
-              const up = await sb.storage.from('products').upload(path, side.blob, { contentType: 'image/png' });
-              if (up.error) { fail(up.error); continue; }
-              imgs.push({ url: sb.storage.from('products').getPublicUrl(path).data.publicUrl, is_main: false, sort: imgs.length, col: cols[ci] }); n++; }
-            if (!n) { if (st) st.textContent = 'تعذر رفع الصور.'; return; }
-            drawI(); drawV(); }
-          catch (err) { if (st) st.textContent = 'تعذر فصل الصورة: ' + ((err && err.message) || err); } }));
+          await upl([f], cols[ci]); drawV(); }));
         $$('[data-st]', m).forEach((e) => (e.onchange = () => { const [i, s] = e.dataset.st.split('|'), c = cols[+i]; if (!c.sizes[s]) c.sizes[s] = { on: false, q: 0 }; c.sizes[s].on = e.checked; const lb = e.closest('label'), q = $('[data-sq]', lb); lb.classList.toggle('on', e.checked); q.disabled = !e.checked; if (e.checked) { q.value = c.sizes[s].q || ''; q.focus(); } else q.value = ''; }));
         $$('[data-sq]', m).forEach((e) => (e.oninput = () => { const [i, s] = e.dataset.sq.split('|'); cols[+i].sizes[s].q = Math.max(0, parseInt(e.value, 10) || 0); }));
         $$('[data-cx]', m).forEach((b) => (b.onclick = () => { const c = cols[+b.dataset.cx]; if (Object.values(c.sizes).some((o) => o.id) && !confirm('حذف هذا اللون وكل مقاساته من المنتج؟')) return; cols.splice(+b.dataset.cx, 1); drawV(); })); };
@@ -182,7 +170,31 @@
         ea.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(async () => { const t = ea.value.trim(); if (touched || !t) return; eb.placeholder = 'جاري الترجمة...'; let tx = ''; try { const ss = (await sb.auth.getSession()).data.session; const rr = await fetch(C.SUPABASE_URL + '/functions/v1/support-chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ss.access_token }, body: JSON.stringify({ action: 'translate', text: t }) }); tx = (await rr.json()).text || ''; } catch (e) { console.warn('translate', e); } eb.placeholder = ''; if (tx && !touched) eb.value = tx; }, 800); }); });
       drawI(); drawV();
       $('#av', m).onclick = () => { cols.push({ color: '', sizes: {} }); drawV(); const l = $$('[data-cn]', m); l[l.length - 1].focus(); };
-      const upl = async (files, col) => { for (const f of files) { const path = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${f.name.replace(/[^a-z0-9._-]/gi, '_')}`; toast('جاري رفع الصورة...'); const ff = await shrink(f); const r = await sb.storage.from('products').upload(path, ff, { contentType: ff.type }); if (r.error) { fail(r.error); continue; } const url = sb.storage.from('products').getPublicUrl(path).data.publicUrl; imgs.push({ url, is_main: !col && !imgs.some((x) => !x.col), sort: imgs.length, col }); } drawI(); };
+      const uplOne = async (blob, path, col, main) => { const up = await sb.storage.from('products').upload(path, blob, { contentType: blob.type || 'image/png' }); if (up.error) { fail(up.error); return null; } const url = sb.storage.from('products').getPublicUrl(path).data.publicUrl; const row = { url, is_main: !!main, sort: imgs.length, col: col || null }; imgs.push(row); return row; };
+      const upl = async (files, col) => {
+        for (const f of files) {
+          toast('جاري تجهيز الصورة...');
+          const stamp = Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+          let done = false;
+          if (window.HangerCut) {
+            try {
+              const r = await HangerCut.splitFlatLay(f);
+              if (r && r.front) {
+                const hasMain = imgs.some((x) => x.is_main);
+                await uplOne(r.front.blob, `hz-${stamp}-front.png`, col, !col && !hasMain);
+                if (r.back) await uplOne(r.back.blob, `hz-${stamp}-back.png`, col, false);
+                done = true;
+              }
+            } catch (e) { console.warn('split', e); }
+          }
+          if (!done) {
+            const ff = await shrink(f);
+            const ext = (ff.name.match(/\.\w+$/) || ['.jpg'])[0];
+            await uplOne(ff, `${stamp}-${Math.random().toString(36).slice(2, 6)}${ext}`, col, !col && !imgs.some((x) => x.is_main));
+          }
+        }
+        drawI();
+      };
       $('#up', m).onchange = async (e) => { await upl(e.target.files, null); };
       const hzBox = $('#hz', m);
       const hzDraw = () => { hzBox.innerHTML = `<div class="hzp">${hz.imgs.map((x, n) => `<div><img src="${esc(x.url)}"><br><small>${n ? 'ضهر' : 'أمامي'}</small></div>`).join('')}<button type="button" class="btn sm o" id="hzx">✕ إلغاء</button></div>`;
