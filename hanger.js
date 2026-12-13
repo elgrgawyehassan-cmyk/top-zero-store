@@ -24,10 +24,12 @@
   + '.hz-hanger{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;backface-visibility:hidden}'
   + '.hz-hanger path{fill:none;stroke:#141414;stroke-width:5;stroke-linejoin:round;stroke-linecap:round}'
   + '.hz-stage.notri .hz-hanger{display:none}'
-  + '.hz-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;padding:2px 18px 18px}'
-  + '.hz-meta b{font-size:18px;font-weight:800}'
-  + '.hz-meta em{font-style:normal;background:#b8f43c;color:#101010;font-weight:900;font-size:13px;padding:5px 12px;box-shadow:2px 2px 0 #0b0b0b}'
-  + '.hz-meta a{background:#0b0b0b;color:#fff;text-decoration:none;font-weight:800;font-size:13px;padding:9px 16px;border-radius:24px}'
+  + '.hz-meta{display:flex;flex-direction:column;align-items:center;gap:10px;padding:2px 18px 18px}'
+  + '.hz-top{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}'
+  + '.hz-btns{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}'
+  + '.hz-meta b{font-size:18px;font-weight:800;white-space:nowrap}'
+  + '.hz-meta em{font-style:normal;background:#b8f43c;color:#101010;font-weight:900;font-size:13px;padding:5px 12px;box-shadow:2px 2px 0 #0b0b0b;white-space:nowrap;flex:0 0 auto}'
+  + '.hz-meta a{background:#0b0b0b;color:#fff;text-decoration:none;font-weight:800;font-size:13px;padding:9px 16px;border-radius:24px;white-space:nowrap;flex:0 0 auto}'
   + '.hz-meta a.hz-cta{background:#b8f43c;color:#101010;box-shadow:2px 2px 0 #0b0b0b}'
   + '.hz-hero{cursor:pointer}'
   + '.hz-page{padding:18px 0 30px}.hz-page>h1{font-size:26px;font-weight:900;margin:0 18px 4px}.hz-page>p.mut{margin:0 18px 10px;color:#8a8a85;font-size:13px;font-weight:700}'
@@ -105,7 +107,7 @@
       + '<div class="hz-face a"><img src="' + front + '" alt="' + TZ.esc(p.name_ar || '') + '" data-aspect="1">' + HANGER + '</div>'
       + (back ? '<div class="hz-face b"><img src="' + back + '" alt="' + TZ.esc(p.name_ar || '') + ' من ورا" data-aspect="0"></div>' : '')
       + '</div></div>'
-      + '<div class="hz-meta"><b>' + TZ.esc(p.name_ar || '') + '</b><em>' + TZ.money(p.price) + '</em><a id="hzCta" class="hz-cta" href="hanger.html">شوف الشماعة · كل القطع</a><a href="product.html?slug=' + encodeURIComponent(p.slug) + '">التفاصيل</a></div></section>';
+      + '<div class="hz-meta"><div class="hz-top"><b>' + TZ.esc(p.name_ar || '') + '</b><em>' + TZ.money(p.price) + '</em></div><div class="hz-btns"><a id="hzCta" class="hz-cta" href="hanger.html">شوف الشماعة · كل القطع</a><a href="product.html?slug=' + encodeURIComponent(p.slug) + '">التفاصيل</a></div></div></section>';
   }
 
   function hasCut(p) { return !!(CUT[p.slug] && CUT[p.slug].front); }
