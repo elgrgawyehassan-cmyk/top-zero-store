@@ -124,9 +124,9 @@
     function edit(p) {
       const F = [{ k: 'name_ar', l: 'الاسم بالعربية' }, { k: 'name_en', l: 'الاسم بالإنجليزية' }, { k: 'desc_ar', l: 'الوصف بالعربية', t: 'textarea' }, { k: 'desc_en', l: 'الوصف بالإنجليزية', t: 'textarea' }, { k: 'features_ar', l: 'المميزات بالعربية (سطر لكل ميزة)', t: 'textarea' }, { k: 'features_en', l: 'المميزات بالإنجليزية (سطر لكل ميزة)', t: 'textarea' },
         { k: 'category_id', l: 'التصنيف الفرعي', t: 'select', o: [['', '-']].concat(cats.data.map((c) => [c.id, (c.parent_id ? '— ' : '') + c.name_ar])), nullable: true }, { k: 'sku', l: 'SKU (كود المنتج - اختياري)', nullable: true }, { k: 'price', l: 'السعر الحالي', t: 'number', step: '0.01' }, { k: 'old_price', l: 'السعر القديم (قبل الخصم)', t: 'number', step: '0.01' }, { k: 'status', l: 'الحالة', t: 'select', o: Object.entries(PST), def: 'draft' }, { k: 'featured', l: 'منتج مميز', t: 'checkbox' }, { k: 'slug', l: 'الرابط (slug)', nullable: true }];
-      const hz = { imgs: [] }; const badges = ['new', 'sale', 'best_seller']; let imgs = (p ? p.product_images : []).slice().sort((a, b) => a.sort - b.sort), vars = (p ? p.product_variants : []).map((v) => ({ ...v })), newImgs = [];
+      const badges = ['new', 'sale', 'best_seller']; let imgs = (p ? p.product_images : []).slice().sort((a, b) => a.sort - b.sort), vars = (p ? p.product_variants : []).map((v) => ({ ...v })), newImgs = [];
       const m = modal(`<h2>${p ? 'تعديل منتج' : 'منتج جديد'}</h2>${formHTML(F, p || {})}<p><b>الشارات:</b> ${badges.map((b) => `<label style="margin-inline-end:12px"><input type="checkbox" data-b="${b}" ${p && p.badges.includes(b) ? 'checked' : ''}> ${{ new: 'جديد', sale: 'خصم', best_seller: 'الأكثر مبيعاً' }[b]}</label>`).join('')}</p>
-        <h3>الصور</h3><div class="imgs" id="im"></div><input type="file" accept="image/*" multiple id="up"><div class="hzf"><b>أو: صورة واحدة للوش والضهر</b><span>صورة واحدة فيها القطعة من قدام ومن ورا جنب بعض على خلفية سادة. تتقسم وتتشال الخلفية وتتحفظ مع المنتج.</span><input type="file" accept="image/*" id="hzf"><div id="hz"></div></div><h3>الألوان والمقاسات والمخزون</h3><p class="mut">أضف لوناً، ثم علّم على المقاسات المتوفرة واكتب الكمية بجانب كل مقاس. كرر لكل لون.</p>
+        <h3>الصور</h3><div class="imgs" id="im"></div><input type="file" accept="image/*" multiple id="up"><h3>الألوان والمقاسات والمخزون</h3><p class="mut">أضف لوناً، ثم علّم على المقاسات المتوفرة واكتب الكمية بجانب كل مقاس. كرر لكل لون.</p>
         <div class="toolbar"><label>المخزن: <select id="wh">${whs.data.map((w) => `<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select></label></div><div id="vr"></div><button class="btn sm" id="av">+ إضافة لون</button>
         ${p && p.slug ? `<p class="mut">رابط صفحة الإعلان: <code>landing.html?p=${esc(p.slug)}</code></p>` : ''}
         <p class="sbar" style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="sv">حفظ</button><button class="btn o" id="cx">إغلاق</button></p>
@@ -143,17 +143,12 @@
         $('#vr', m).innerHTML = cols.map((c, i) => { const hx = c.hex || HX[c.color.trim()] || '#888888'; const ci = imgs.filter((i) => i.col === c);
           const ex = Object.keys(c.sizes).filter((s) => ![...SZ, ...KD, ...FR].includes(s)); const kidOn = KD.some((s) => c.sizes[s] && c.sizes[s].on);
           return `<div class="vc"><div class="vh"><input data-cn="${i}" value="${esc(c.color)}" placeholder="اللون (مثال: أسود)"><button class="btn sm o" data-cx="${i}">حذف اللون</button></div><div class="vx"><label>لون الدائرة <input type="color" data-ch="${i}" value="${esc(hx)}"></label><label>السعر قبل الخصم لهذا اللون (اختياري)<input type="number" inputmode="decimal" min="0" data-co="${i}" value="${c.old === undefined || c.old === null ? '' : c.old}" placeholder="نفس السعر القديم للمنتج"></label><label>السعر الحالي لهذا اللون بعد الخصم (اختياري)<input type="number" inputmode="decimal" min="0" data-cp="${i}" value="${c.price === undefined || c.price === null ? '' : c.price}" placeholder="نفس سعر المنتج"></label></div><div class="cim">${ci.map((im) => `<div><img src="${esc(im.url)}"><button type="button" class="btn sm o" data-ci="${imgs.indexOf(im)}">✕</button></div>`).join('')}<label class="btn sm o upl">+ صور هذا اللون<input type="file" accept="image/*" multiple data-cu="${i}" hidden></label></div>
-          <label class="btn sm o hzu">+ صورة الشماعة لهذا اللون (الوش والضهر في صورة واحدة)<input type="file" accept="image/*" hidden data-hu="${i}"></label><small class="mut hzs" id="hzs_${i}"></small><div class="sz">${SZ.map((s) => cell(i, s, c)).join('')}${FR.map((s) => cell(i, s, c)).join('')}${ex.map((s) => cell(i, s, c)).join('')}</div><details ${kidOn ? 'open' : ''}><summary>مقاسات الأطفال</summary><div class="sz">${KD.map((s) => cell(i, s, c)).join('')}</div></details></div>`; }).join('');
+          <div class="sz">${SZ.map((s) => cell(i, s, c)).join('')}${FR.map((s) => cell(i, s, c)).join('')}${ex.map((s) => cell(i, s, c)).join('')}</div><details ${kidOn ? 'open' : ''}><summary>مقاسات الأطفال</summary><div class="sz">${KD.map((s) => cell(i, s, c)).join('')}</div></details></div>`; }).join('');
         $$('[data-cn]', m).forEach((e) => (e.oninput = () => (cols[+e.dataset.cn].color = e.value)));
         $$('[data-ch]', m).forEach((e) => (e.oninput = () => (cols[+e.dataset.ch].hex = e.value)));
         $$('[data-co]', m).forEach((e) => (e.oninput = () => (cols[+e.dataset.co].old = e.value === '' ? undefined : +e.value))); $$('[data-cp]', m).forEach((e) => (e.oninput = () => (cols[+e.dataset.cp].price = e.value === '' ? undefined : +e.value)));
         $$('[data-ci]', m).forEach((b) => (b.onclick = () => { imgs.splice(+b.dataset.ci, 1); drawV(); }));
         $$('[data-cu]', m).forEach((e) => (e.onchange = async () => { await upl(e.files, cols[+e.dataset.cu]); drawV(); }));
-        $$('[data-hu]', m).forEach((e) => (e.onchange = async (ev) => { const ci = +e.dataset.hu, f = (ev.target.files || [])[0]; if (!f) return; const st = $('#hzs_' + ci, m);
-          const cname = (cols[ci].color || '').trim(); if (!cname) { if (st) st.textContent = 'اكتب اسم اللون الأول.'; return; }
-          if (st) st.textContent = 'جاري الفصل وإزالة الخلفية...';
-          try { await upl([f], cols[ci]); if (st) st.textContent = 'تم ✓'; } catch (err) { if (st) st.textContent = 'فشل الرفع: ' + (err && err.message ? err.message : err); }
-          e.value = ''; drawV(); }));
         $$('[data-st]', m).forEach((e) => (e.onchange = () => { const [i, s] = e.dataset.st.split('|'), c = cols[+i]; if (!c.sizes[s]) c.sizes[s] = { on: false, q: 0 }; c.sizes[s].on = e.checked; const lb = e.closest('label'), q = $('[data-sq]', lb); lb.classList.toggle('on', e.checked); q.disabled = !e.checked; if (e.checked) { q.value = c.sizes[s].q || ''; q.focus(); } else q.value = ''; }));
         $$('[data-sq]', m).forEach((e) => (e.oninput = () => { const [i, s] = e.dataset.sq.split('|'); cols[+i].sizes[s].q = Math.max(0, parseInt(e.value, 10) || 0); }));
         $$('[data-cx]', m).forEach((b) => (b.onclick = () => { const c = cols[+b.dataset.cx]; if (Object.values(c.sizes).some((o) => o.id) && !confirm('حذف هذا اللون وكل مقاساته من المنتج؟')) return; cols.splice(+b.dataset.cx, 1); drawV(); })); };
@@ -197,17 +192,6 @@
         drawI();
       };
       $('#up', m).onchange = async (e) => { await upl(e.target.files, null); };
-      const hzBox = $('#hz', m);
-      const hzDraw = () => { hzBox.innerHTML = `<div class="hzp">${hz.imgs.map((x, n) => `<div><img src="${esc(x.url)}"><br><small>${n ? 'ضهر' : 'أمامي'}</small></div>`).join('')}<button type="button" class="btn sm o" id="hzx">✕ إلغاء</button></div>`;
-        $('#hzx', m).onclick = () => { hz.imgs.forEach((x) => { const i = imgs.indexOf(x); if (i > -1) imgs.splice(i, 1); }); hz.imgs = []; hzBox.innerHTML = ''; imgs.forEach((x, n) => (x.sort = n)); drawI(); }; };
-      $('#hzf', m).onchange = async (e) => { const f = e.target.files[0]; if (!f) return; if (!window.HangerCut) { hzBox.innerHTML = '<small class="e">أداة الفصل مش محمّلة، حدّث الصفحة.</small>'; return; }
-        hzBox.innerHTML = '<small class="mut">جاري فصل الوش والضهر وإزالة الخلفية...</small>';
-        try { const r = await HangerCut.splitFlatLay(f); if (!r.front) { hzBox.innerHTML = '<small class="e">مش لاقي القطعة في الصورة، جرّب صورة أوضح بخلفية سادة.</small>'; return; }
-          const out = []; for (const k of ['front', 'back']) { const side = r[k]; if (!side) continue; const path = `hz-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}.png`; const up = await sb.storage.from('products').upload(path, side.blob, { contentType: 'image/png' }); if (up.error) { fail(up.error); continue; } out.push({ url: sb.storage.from('products').getPublicUrl(path).data.publicUrl, is_main: k === 'front', sort: 0 }); }
-          if (!out.length) { hzBox.innerHTML = '<small class="e">تعذر رفع الصور.</small>'; return; }
-          hz.imgs.forEach((x) => { const i = imgs.indexOf(x); if (i > -1) imgs.splice(i, 1); }); hz.imgs = out; imgs.unshift(...out); imgs.forEach((x, n) => (x.sort = n)); out.forEach((x, n) => (x.is_main = n === 0)); drawI(); hzDraw(); }
-        catch (err) { hzBox.innerHTML = '<small class="e">تعذر فصل الصورة: ' + esc(err && err.message || err) + '</small>'; } };
-      if (p && imgs.length) hzBox.innerHTML = `<small class="mut">الصورة الحالية: <img src="${esc((imgs.find((i) => i.is_main) || imgs[0]).url)}" style="width:34px;height:44px;object-fit:cover;border-radius:4px;vertical-align:middle"> — ارفع صورة جديدة فوق عشان تستبدلها.</small>`;
       $('#cx', m).onclick = m.close;
       if (p) $('#dl', m).onclick = async () => {
         const want = String(p.name_ar || '').trim();
