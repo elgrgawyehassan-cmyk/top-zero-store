@@ -1,0 +1,15 @@
+**/.git
+**/.github
+**/node_modules
+supabase/
+SETUP.md
+README.md
+docs/
+admin-next/
+preview-motion/
+v2/
+wrangler.jsonc
+.assetsignore
+/*-next.html
+!/invoice-next.html
+/v2-*
