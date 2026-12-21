@@ -11,4 +11,4 @@ Disallow: /account.html
 Disallow: /checkout.html
 Disallow: /cart.html
 # Site address:
-Sitemap: https://top-zero-store.elgrgawyehassan.workers.dev/sitemap.xml
+Sitemap: https://top-zero-store.topzerowear.workers.dev/sitemap.xml
