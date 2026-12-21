@@ -133,3 +133,9 @@ body.adm::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none
 .delrow{margin-top:30px;padding-top:14px;border-top:1px dashed #e2e2dc;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .mdl .btn.del,button.btn.del{background:#fff1f1!important;color:#b00020!important;border:1.5px solid #f0c4c4!important;box-shadow:none!important;font-weight:800}
 .mdl .btn.del:hover,button.btn.del:hover{background:#ffe3e3!important}
+
+/* settings panels: label text sits above its field, never glued to it */
+.pnl>label{display:block;margin:14px 0 0}
+.pnl>label>textarea,.pnl>label>select,.pnl>label>input:not([type=checkbox]){margin-top:6px}
+.pnl>label.ck{display:flex;align-items:center;gap:8px;margin:12px 0 0;line-height:1.45}
+.pnl>label.ck input[type=checkbox]{flex:none;margin:0}
